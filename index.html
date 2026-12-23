@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>YKS yolu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6cc4e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon-180.png"><link rel="icon" href="ikon-180.png">
+<meta name="apple-mobile-web-app-title" content="YKS yolu">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><canvas id="sahne" width="180" height="104" role="img" aria-label="Evden kütüphaneye giden yol"></canvas>
+<div id="hud"><b id="gunsay"></b><span id="kayit" role="status"></span></div></header>
+<main id="ekran" tabindex="-1"></main>
+<nav id="nav" aria-label="Ana menü"></nav>
+<div id="odak" role="dialog" aria-modal="true" aria-label="Odak sayacı" hidden></div>
+<div id="basarim" role="dialog" aria-modal="true" aria-labelledby="basarimad" hidden></div>
+<div id="bildir" role="status" aria-live="polite"></div>
+<script>try{localStorage.getItem('yksyolu1')||localStorage.setItem('yksyolu1','{"done":{"3_VL7uVDlnk~0":"2026-12-22t","3_VL7uVDlnk~1":"2026-12-22t","3_VL7uVDlnk~2":"2026-12-22t","3_VL7uVDlnk~3":"2026-12-22t","k7G4dgJUazA~0":"2026-12-22t","k7G4dgJUazA~1":"2026-12-22t","k7G4dgJUazA~2":"2026-12-22t","g-dogru:s1":"2026-12-22t","g-dogru:s2":"2026-12-22t","g-dogru:s3":"2026-12-22t","g-dogru:s4":"2026-12-22t","g-uca:s1":"2026-12-22t","g-uca:s2":"2026-12-22t","g-uca:s3":"2026-12-22t","g-uca:s4":"2026-12-22t","g-uca:s5":"2026-12-22t"},"ayar":{"hizli":0}}')}catch{}</script>
+<script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="app.js"></script>
+<script>
+// iPhone'da Safari ile ana ekran simgesinin kaydı ayrıdır; tarayıcıda atılan tik simgeye geçmez.
+if(navigator.standalone===false)document.querySelector('main').insertAdjacentHTML('beforebegin','<section class="k" style="max-width:608px;margin:18px auto 0;width:calc(100% - 32px)"><h2>Önce ana ekrana ekle</h2><p>Paylaş simgesine bas, <b>Ana Ekrana Ekle</b> de. Sonra hep o simgeden aç: burada attığın tikler oraya geçmez.</p></section>');
+if('serviceWorker' in navigator){const eski=!!navigator.serviceWorker.controller;let yeni=false,kayit;
+  // Yeni sürüm hazırsa uygulama arka plana geçince yenilenir; doldurulan form varsa beklenir.
+  const yenile=()=>{if(yeni&&document.hidden&&!document.querySelector('form'))location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(eski){yeni=true;yenile()}});
+  document.addEventListener('visibilitychange',()=>{document.hidden?yenile():kayit?.update().catch(()=>{})});
+  navigator.serviceWorker.register('sw.js').then(k=>kayit=k).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+</script>
+</body></html>
