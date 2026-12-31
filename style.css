@@ -113,3 +113,5 @@ textarea{width:100%;font:16px/1.3 VT323,monospace;color:var(--ink);background:#f
 #akan{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;background:var(--kirmizi);color:#fff;min-height:48px;text-align:center;border-top:4px solid var(--ink)}#akan[hidden]{display:none}button:disabled{opacity:.6}
 /* Soru defteri */
 .yer{display:block;font:500 21px/1.2 Rakam,"Pixelify Sans",monospace}.soru h3{font-size:26px}.defterform{display:grid;gap:12px}.is.iki:has(.ac+.ac){grid-template-columns:minmax(0,1fr) auto auto}.odakliste{margin:12px 0 0;padding-left:26px;text-align:start;font-size:22px}
+
+.ontest{padding:0 12px 12px}.ontest>p{margin:0 0 6px}.ontest>small{display:block;margin-top:8px}

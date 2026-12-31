@@ -1,16 +1,30 @@
 // Programı üreten saf motor. Tarihler 'YYYY-AA-GG' yazısıdır; ekran ve kayıt burada yok.
 const TYT_GUN='2027-06-19', AYT_GUN='2027-06-20';
-// AYT matematiğe geçiş: ZINCIR bitince açılır, ARALIK'ın son günü her durumda açılır. ORTAK konular kapıdan sonraki ilk iştir.
-const AYT_ZINCIR=['m-mutlak','m-uslu','m-koklu','m-carp','m-oran','m-sayi','m-kesir','m-yas','m-yuzde','m-hiz','m-isci','m-kar','m-grafik','m-kume','m-fonk'], AYT_ORTAK=['m-poli','m-ikinci'], AYT_TEMEL=['m-mutlak','m-uslu','m-koklu','m-carp','m-oran','m-kume','m-fonk',...AYT_ORTAK], AYT_ARALIK=['2027-01-20','2027-02-15'];
-const gunEkle=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
-const haftaGunu=d=>new Date(d+'T12:00:00Z').getUTCDay();
-const gunFarki=(a,b)=>Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/864e5);
+/* AYT dersleri bu günlerde açılır. Matematik ayrıca üslü, köklü ve çarpanların bitmesini bekler, en geç AYT_SON günü yine açılır; öbür dersler onu beklemez. */
+const AYT_BAS={abiy:'2027-01-06',akim:'2027-01-12',amat:'2027-01-18',afiz:'2027-01-18'}, AYT_TEMEL=['m-uslu','m-koklu','m-carp'], AYT_SON='2027-02-01';
+// Matematik iki listenin sırasıyla gider: AYT listesi parabolle başlar, TYT listesinin fonksiyonu ondan önce biter.
+const FONK_ONCE=['a-parabol','m-fonk'];
+// Geometri tek kuyruk; bu konuların süresi AYT'den sayılır.
+const AYT_GEO=['g-analit','g-cember','g-cemana','g-donus','g-merkez'], aytIs=i=>i.s in AYT_BAS||AYT_GEO.includes(i.u);
+const MAT=['mat','prob','geo','amat'], FEN=['fiz','kim','biy','tur','afiz','akim','abiy'], DERSLER=[...MAT,...FEN];
+/* Dönemlerin blok payı (50 dk). Bir dersin sırası, bu dönemde yapılan / ayrılan oranı en düşükse gelir. Dönem pazartesi başlar ve sayım sıfırlanır: kaçan hafta sonraki döneme borç yazılmaz. */
+const PAY=[['2026-12-31',{mat:22,prob:9,geo:6,fiz:5,kim:7,biy:4,akim:3,abiy:4}],
+ ['2027-01-18',{mat:13,prob:7,geo:6,fiz:4,kim:5,biy:4,amat:11,afiz:4,akim:4,abiy:4}],
+ ['2027-02-01',{mat:25,prob:9,geo:15,fiz:6,kim:6,biy:5,tur:4,amat:33,afiz:16,akim:12,abiy:11}],
+ ['2027-03-01',{mat:14,prob:2,geo:16,fiz:5,kim:4,biy:4,tur:4,amat:41,afiz:19,akim:18,abiy:12}],
+ ['2027-03-29',{mat:3,prob:2,geo:46,fiz:6,kim:3,biy:5,tur:4,amat:90,afiz:41,akim:28,abiy:15}],
+ ['2027-05-24',{mat:1,prob:1,geo:14,fiz:2,kim:1,biy:2,tur:1,amat:27,afiz:13,akim:13,abiy:10}]], payi=d=>PAY.findLast(x=>d>=x[0])||PAY[0];
+// Plan bir kuruluşta on binlerce tarih hesabı yapar; gün numaraları bir kez hesaplanıp saklanır.
+const GUN_NO=new Map(), GUN_AD=new Map(), gunNo=d=>{let n=GUN_NO.get(d);if(n===undefined)GUN_NO.set(d,n=Math.floor(Date.parse(d+'T12:00:00Z')/864e5));return n};
+const gunEkle=(d,n)=>{const k=gunNo(d)+n;let s=GUN_AD.get(k);if(!s)GUN_AD.set(k,s=new Date(k*864e5).toISOString().slice(0,10));return s};
+const haftaGunu=d=>(gunNo(d)+4)%7;
+const gunFarki=(a,b)=>gunNo(b)-gunNo(a);
 /* Yeni düzen: gün 5 saatle başlar, 50 dakikalık bloklar. Cihaz yeni sürümü ilk açtığı günü ayar.yeni'ye yazar; ondan önceki günlerin hedefi ve puanı eski kuralla kalır. */
 const YENI='2026-12-31', GUN_DK=300, KISA_DK=75, BLOK=50, yeniMi=(d,a={})=>d>=(a.yeni||YENI);
 const RAMPA=[['2027-01-25',420],['2027-01-11',360],['',300]];
-/* Süre takvimle değil tutturulan haftayla artar: hedefin %80'ini (Zümrüt) bulan her iki hafta ders gününe bir blok ekler, tutmayan hafta yalnız bekletir. Deneme günleri ve son 12 gün 5 saatte kalır.
+/* Süre takvimle değil tutturulan haftayla artar: hedefin %80'ini (Zümrüt) bulan her iki hafta ders gününe bir blok ekler, tutmayan hafta yalnız bekletir. En çok 6 saat 40 dakika (Codex ile ortak karar); üstü yalnız ek görev.
    ayar['dk:pazartesi'] = [o haftanın dakikası, birikmiş iyi hafta]; yazılmamış gelecek haftalar tutturulacak sayılır. */
-const DK_TAVAN=450, IYI_HAFTA=2;
+const DK_TAVAN=400, IYI_HAFTA=2;
 const ilkPzt=a=>gunEkle(a.yeni||YENI,(8-haftaGunu(a.yeni||YENI))%7);
 function seviye(d,a={}){
   const ilk=ilkPzt(a);if(d<ilk)return [GUN_DK,0];
@@ -30,17 +44,19 @@ function seviyeYaz(done,ayar,is,bugun){
 }
 const VARSAYILAN={dk:0,deneme:[1],tatil:0,acik:['2026-12-26']};
 
-/* Konuyu günlere bölünebilen işlere ayırır; her video grubunun arkasına soru girer. ham: videonun gerçek uzunluğu ya da sorunun dakikası, dk: sende süreceği tahmin.
+/* Konuyu günlere bölünebilen işlere ayırır; her video grubunun arkasına soru girer. Ön testli konuda ilk soru işi videolardan önce gelir: 7 ve üstü doğru videoları düşürür. Hiç görülmemiş AYT konusunda (ayt:1) ön test yok. ham: videonun gerçek uzunluğu ya da sorunun dakikası, dk: sende süreceği tahmin.
    Matematikte ve geometride videoyu durdurup soruyu kendisi de çözüyor: 20 dakikalık ders 35 dakika sürdü. Öbür derslerde 1.5x izlemeye not ve durdurma payı ekli (varsayım).
    Ölçülen hız (hz) tahmini düzeltir. */
-const HIZ=1.5, HIZ_GUN='2026-12-24', KAT={mat:1.75,prob:1.75,geo:1.75}, grup=i=>i.s+(i.t==='video'?'v':'q');
+const HIZ=1.5, HIZ_GUN='2026-12-24', KAT={mat:1.75,prob:1.75,geo:1.75,amat:1.75}, grup=i=>i.s+(i.t==='video'?'v':'q');
 const isDk=(i,hz={})=>Math.max(1,Math.round(i.ham*(i.t==='video'&&KAT[i.s]||1)*(hz[grup(i)]||1)));
+const onTest=u=>u.v.length>0&&!u.ayt;
 function isler(units,hz){
   const q={};
   for(const u of units){
     const l=q[u.s]??=[], top=u.v.reduce((a,v)=>a+v[1],0), n=Math.max(1,Math.round(u.p/30)), pdk=Math.round(u.p/n/5)*5, ekle=i=>l.push({...i,u:u.id,s:u.s,dk:isDk({...i,s:u.s},hz)});
     let cum=0,k=0;
     const soru=()=>{k++;ekle({id:u.id+':s'+k,t:'soru',ham:k<n?pdk:u.p-pdk*(n-1),no:k,kac:n})};
+    if(onTest(u))soru();
     for(const [vid,dk,ad] of u.v){
       const par=dk>60?Math.ceil(dk/50):1;
       for(let i=0;i<par;i++){
@@ -75,17 +91,8 @@ function hizHesap(units,olcum,done,d){
   }
   return o;
 }
-// Ders günleri haftanın gününe değil sıraya bağlı; deneme günü artınca hiçbir ders düşmez.
-// [ders, blok]. Geometri hep iki blok: videoları 50 dakikaya sığmıyor.
-const SABLON=[[['mat',2],['fiz',2],['tur',1]],[['mat',2],['geo',2],['biy',1]],[['mat',2],['kim',2],['fiz',1]],[['mat',2],['geo',2],['tur',1]],[['geo',2],['biy',2],['kim',1]],[['mat',2],['fiz',2],['tur',1]]];
-// Süre arttıkça ilk blok üçüncü derse, ikincisi matematiğe, üçüncüsü ikinci derse eklenir; matematiksiz günde öbür derslere.
-const sablon=(n,dk)=>{const l=SABLON[n%6].map(x=>[...x]);(l[0][0]==='mat'?[2,0,1]:[2,1,2]).slice(0,(dk-GUN_DK)/BLOK).forEach(i=>l[i][1]++);return l};
-/* Matematik günü tek kuyruktan yer: konu ya da problem. Problemler ilk haftadan başlar; ilk hafta ölçümünde işlem ve denklem sağlam çıkarsa ya da oran orantı biterse matematiğin yarısı, o zamana kadar üçte biri. */
-const PROB_ONCE=['m-mutlak','m-uslu','m-koklu','m-carp','m-oran'], PROB_OLC=15;
-const AYT_PAY={amat:.5,afiz:.2,akim:.15,abiy:.15}, AYT_KAPI={amat:'mat',afiz:'fiz',akim:'kim',abiy:'biy'};
-
-// Saat başına az soru getiren ve AYT'ye temel olmayan konular: öbür bütün TYT konuları bitince gelir. Süre yetmezse düşen bunlar olur. Fizik kampı hocanın sırasıyla gider, oradan konu alınmaz.
-const SONA=['t-yapi','t-tur1','t-tur2','t-fiil','t-cumle','t-boz','k-her','k-cevre','b-ortak','g-eskd','g-yamuk'];
+// Saat başına az soru getiren konular, kendi dersinin en sonunda. Süre yetmezse düşen bunlar olur.
+const SONA=['g-daire','g-dort','g-yamuk','g-eskd','g-merkez','k-cevre','k-her','b-ortak','t-tur1','t-tur2','t-yapi','t-cumle','t-boz','af-tekno','ak-kcc','ab-cevre'];
 
 const EK_SORU=30;
 /* Soru defteri: kitapta yapılamayan soru. Kayıt analiz alanında, 'd:' ile başlar: {d:1, kit, sf, no, u, k: üst üste yapılan, f: yapılamayan, son}.
@@ -113,8 +120,8 @@ function defterCevap(x,yapti,d){
 function gunTuru(d,a){
   if(d===TYT_GUN) return 'tyt'; if(d===AYT_GUN) return 'ayt'; if(d===gunEkle(TYT_GUN,-1)) return 'dinlen';
   if(a.acik.includes(d)) return 'acik';
-  const yeni=yeniMi(d,a),g=haftaGunu(d),son=d>=gunEkle(TYT_GUN,-12);
-  // Yeni düzende pazar hep boş, pazartesi hep TYT denemesi, iki haftada bir perşembe AYT denemesi.
+  const yeni=yeniMi(d,a),g=haftaGunu(d),son=d>=gunEkle(TYT_GUN,-5);
+  // Pazar hep boş, pazartesi TYT denemesi. AYT denemeleri aşağıdaki günlerde, son 5 gün hafif.
   if(yeni&&g===0) return 'tatil';
   if(yeni&&g===1) return son?'son':'deneme';
   if(a.acik.some(x=>{const f=gunFarki(d,x);return f>0&&f<=3})) return 'acikhazirlik';
@@ -124,158 +131,126 @@ function gunTuru(d,a){
   if(g===a.tatil) return 'tatil';
   return 'ders';
 }
-// AYT denemesi 18 Mart'tan itibaren iki haftada bir perşembe. Açık öğretim sınavına denk gelen bir hafta öne, ilki ise bir hafta geriye kayar; 30 Nisan kararına yine dört tane yetişir.
-const AYT_DENEME='2027-03-18';
-function aytDenemeMi(d,a){
-  if(!yeniMi(d,a)) return eskiAytDeneme(d,a);
-  const f=gunFarki(AYT_DENEME,d),son=gunEkle(TYT_GUN,-12),bos=x=>!a.acik.some(y=>{const n=gunFarki(x,y);return n>=0&&n<=3});
-  if(f<0||f%7||d>=son||!bos(d)) return false;
-  return f%14===0||gunEkle(d,7)<son&&!bos(gunEkle(d,7))||f===7&&!bos(AYT_DENEME);
-}
-// 30 Aralık 2026 sürümünün kuralı: geçmiş haftaların hedefi değişmesin diye duruyor.
-function eskiAytDeneme(d,a){
-  const bas='2027-03-15',eski=Object.keys(a).some(k=>k.startsWith('g:')),den=x=>gunTuru(x,eski?gununAyari(x,a):a)==='deneme';
-  if(d<bas||!den(d))return false;let n=0;for(let x=bas;x<d;x=gunEkle(x,1))if(den(x))n++;return n%2===0;
-}
-// Son 12 gün: yeni konu yok. Haftanın gününe göre deneme, öbür günler yanlışlar; sınavdan iki gün önce hafif gün.
-const SON_DENEME={1:'deneme',2:'aytdeneme',4:'deneme',5:'aytdeneme'}, sonDeneme1=d=>gunFarki(d,TYT_GUN)>2?SON_DENEME[haftaGunu(d)]:undefined;
-// 25 Ocak'tan sonra paragraf gün aşırı, boşalan süre tekrar ve kasaya. Son TYT denemelerinde Türkçe 33'ün altına inerse paragraf her güne döner.
-// Net, yazıldığı günün (yaz) ertesinden sayılır; bugün düzeltilen netin sabahki hali 'eski'dedir. Bugünün listesi böylece değişmez.
+const AYT_DENEME=['2027-02-25','2027-03-11','2027-03-25','2027-04-01','2027-04-08','2027-04-15','2027-04-22','2027-04-29','2027-05-06','2027-05-13','2027-05-15','2027-05-20','2027-05-27','2027-05-29','2027-06-03','2027-06-10'];
+const aytDenemeMi=(d,a)=>yeniMi(d,a)&&AYT_DENEME.includes(d);
+// Çarşamba AYT branş denemesi: bir hafta matematik, bir hafta fen.
+const BRANS='2027-02-24', bransDers=d=>d>=BRANS&&haftaGunu(d)===3?(gunFarki(BRANS,d)/7%2?'afiz':'amat'):null;
+// Deneme günü başlangıcı sınav saatine yaklaşır; 24 Mayıs'tan sonra her gün 10.15.
+const SINAV_SAAT=[['2027-05-01','10:15'],['2027-04-01','11:00'],['2027-03-01','11:30']];
+const baslama=(d,tur,bas='12:00')=>{const s=d>='2027-05-24'?'10:15':tur==='deneme'&&SINAV_SAAT.find(x=>d>=x[0])?.[1]||bas;return s<bas?s:bas};
+/* Paragraf yalnız Türkçe düşerse: son üç TYT'nin ortancası 32'nin altına inince haftada üç gün gelir, 33'e çıkınca kalkar.
+   Net, yazıldığı günün (yaz) ertesinden sayılır; bugün düzeltilen netin sabahki hali 'eski'dedir. Bugünün listesi böylece değişmez. */
 function paragrafVar(d,net,bugun){
-  if(d<'2027-01-25'||gunFarki(BASLANGIC,d)%2)return true;
-  const l=Object.entries(net).filter(([k,n])=>n&&!k.endsWith(':ayt')&&k<bugun&&(n.yaz||k)<bugun).sort((x,y)=>x[0]<y[0]?1:-1).slice(0,4);
-  return l.length>0&&l.reduce((t,[,n])=>t+(+(n.eski?.g===bugun?n.eski:n).t||0),0)/l.length<33;
+  if(![2,3,5].includes(haftaGunu(d)))return false;
+  const l=Object.entries(net).filter(([k,n])=>n&&!k.endsWith(':ayt')&&k<bugun&&(n.yaz||k)<bugun).sort((x,y)=>x[0]<y[0]?-1:1).map(([,n])=>+(n.eski?.g===bugun?n.eski:n).t||0);
+  let v=false;for(let i=3;i<=l.length;i++){const m=l.slice(i-3,i).sort((x,y)=>x-y)[1];v=m<32||v&&m<33}return v;
 }
 // durum: {done:{isId:tarih}, ayar, ek:{tarih:n}, kisa:{tarih:1}, net, analiz, olcum}. Bugünden önce bitenler düşer, kalan iş bugünden dağıtılır.
 // Gün: b görevler, kutu bölümler [{id, s, dk}]. Bölüme sığmayan iş bölünür: dk bugünkü payı, tam işin süresi, yarim bugün bitmeyecek demek.
-const ARTIK=8, dersNo=(s,n)=>{const g=SABLON.map(l=>l.some(x=>x[0]===s));return Math.floor(n/6)*g.filter(Boolean).length+g.slice(0,n%6).filter(Boolean).length};
+const ARTIK=8;
 function plan(units,durum,bugun,bitis=AYT_GUN){
-  const a={...VARSAYILAN,...durum.ayar}, done=durum.done||{}, oc=durum.olcum||{}, q=isler(units,hizOn(bugun,durum.ayar)), harc=harcanan(oc,bugun), gunler=[];
-  for(const s of ['mat','prob','geo','fiz','kim','biy','tur'])q[s]??=[];
-  const tytMi=i=>(i.s==='mat'||i.s==='prob')&&!AYT_TEMEL.includes(i.u), topla=l=>l.reduce((t,i)=>t+i.dk,0);
-  // Kapıdan sonra çalışılan TYT matematik dakikası; AYT matematik bununla dengelenir.
-  // Yarım işin çalışılan payı da sayılır; yoksa haritadaki program ile gün gün yaşanan ayrılır.
-  const calisilan=(l,f)=>l.reduce((t,i)=>{const g=done[i.id];return t+(g&&g<bugun?(!g.endsWith('t')&&f(g,i)?i.dk:0):f(gunEkle(bugun,-1),i)?Math.min(i.dk,harc[i.id]||0):0)},0);
-  let tytMat=calisilan([...q.mat,...q.prob],(g,i)=>tytMi(i)&&(g>=AYT_ARALIK[1]||!AYT_ZINCIR.includes(i.u)));
-  // Bu dönemde biten konu ve problem dakikası: matematik günü geride kalanındır. 15 Şubat'ta sayım baştan başlar, yoksa problemler haftalarca kapanır.
-  const basla=a.yeni||YENI, evre=bugun>=AYT_ARALIK[1]&&basla<AYT_ARALIK[1]?AYT_ARALIK[1]:basla, yapilan=s=>calisilan(q[s],g=>g>=evre);
-  let matDk=yapilan('mat'),probDk=yapilan('prob');
-  // Yeni düzenden önce başlanmış konu yerinde kalır; sonradan araya giren "sona" işi konusunu öne çekmez.
-  const basladi=new Set(units.filter(u=>q[u.s].some(i=>i.u===u.id&&done[i.id]&&done[i.id].slice(0,10)<basla)).map(u=>u.id)), sonda=i=>SONA.includes(i.u)&&!basladi.has(i.u);
-  for(const s in q) q[s]=q[s].filter(i=>!(done[i.id]&&done[i.id]<bugun)).map(i=>({...i,kal:kalanIs(i,harc)}));
+  const a={...VARSAYILAN,...durum.ayar}, done=durum.done||{}, oc=durum.olcum||{}, q=isler(units,hizOn(bugun,durum.ayar)), harc=harcanan(oc,bugun), gunler=[], basla=a.yeni||YENI, topla=l=>l.reduce((t,i)=>t+i.dk,0);
+  for(const s of DERSLER)q[s]??=[];
+  // Bu dönemde derse giden dakika: biten işler, yarım işin çalışılan payı, karma sorular.
+  let donem=payi(bugun);const yap=Object.fromEntries(DERSLER.map(s=>[s,0])), donemde=g=>g&&g<bugun&&g>=donem[0]&&!g.endsWith('t'), dersi=Object.fromEntries(units.map(u=>[u.id,u.s]));
+  for(const s of DERSLER)for(const i of q[s]){const g=done[i.id];yap[s]+=g&&g<bugun?donemde(g)?i.dk:0:Math.min(i.dk,harc[i.id]||0)}
+  for(const k in done)if(donemde(done[k])){const [s,n,,dk]=k.split(':');if(s in yap)yap[s]+=+dk||0;else if(n==='z1'&&dersi[s])yap[dersi[s]]+=EK_SORU}
+  // Bugün ön testte geçilen videolar hemen düşer, yerine sıradaki iş gelir; başka hiçbir tik bugünün listesini değiştirmez.
+  for(const s of DERSLER)q[s]=q[s].filter(i=>!(done[i.id]&&(done[i.id]<bugun||i.t==='video'&&done[i.id]===bugun+'t'&&oc['o:'+i.u]?.[0]===bugun&&oc['o:'+i.u][1]))).map(i=>({...i,kal:kalanIs(i,harc)}));
   // Yarım kalan iş hep sıranın başındadır ki başladığı haftada bitsin.
-  for(const s in q)q[s]=[...q[s].filter(i=>i.kal<i.dk),...q[s].filter(i=>i.kal>=i.dk)];
-  q.sona=[];for(const s in q)if(s!=='sona'){q.sona.push(...q[s].filter(sonda));q[s]=q[s].filter(i=>!sonda(i))}
+  const yarimMi=i=>!!i&&i.kal<i.dk;for(const s of DERSLER)q[s]=[...q[s].filter(yarimMi),...q[s].filter(i=>!yarimMi(i))];
   // Bitirip "oturmadı" dediğin konu 30 dakikalık soruyla öne gelir, yarım iş varsa onun arkasına. Notun ertesi gününden başlar ki bugünün listesi değişmesin.
   // Bugün değiştirilen notun sabahki hali 'e:konu' altında [gün, not] olarak durur.
   const sabah=u=>oc['e:'+u.id]?.[0]===bugun?oc['e:'+u.id][1]:oc['g:'+u.id]===bugun?null:oc['k:'+u.id], ekSoru=units.filter(u=>done[u.id+':z1']===bugun||!done[u.id+':z1']&&(sabah(u)===0||oc['k:'+u.id]===0));
-  const ekle=l=>{for(const u of l){const x={id:u.id+':z1',u:u.id,s:u.s,t:'soru',dk:EK_SORU,no:1,kac:1,ek:1},k=q[u.s],n=k.filter(i=>i.kal<i.dk).length;k.splice(n,0,{...x,kal:kalanIs(x,harc)})}}, yarin=u=>done[u.id+':z1']!==bugun&&sabah(u)!==0;
+  const ekle=l=>{for(const u of l){const x={id:u.id+':z1',u:u.id,s:u.s,t:'soru',dk:EK_SORU,no:1,kac:1,ek:1},k=q[u.s];k.splice(k.filter(yarimMi).length,0,{...x,kal:kalanIs(x,harc)})}}, yarin=u=>done[u.id+':z1']!==bugun&&sabah(u)!==0;
   ekle(ekSoru.filter(u=>!yarin(u)));
-  const verilen={amat:0,afiz:0,akim:0,abiy:0}, say={};
-  for(const k in done)if(done[k]&&done[k]<bugun&&k.split(':')[0] in verilen)verilen[k.split(':')[0]]+=+k.split(':')[3]||75;
-  // Kapı açıkken matematik günü, TYT ile AYT'den hangisi gerideyse onundur; AYT açığını kapatırken de dörtte biri TYT'de kalır ki problemler soğumasın. Dünkü kayda bağlı ki gün içinde değişmesin.
-  let kapi=false,aytGunu=false,ekNo='';
-  const kaldi=l=>[...q.mat,...q.prob].some(i=>!i.ek&&l.includes(i.u)), aytHazir=k=>k==='amat'?kapi&&!q.mat.length&&!q.prob.length:!q[AYT_KAPI[k]].length;
-  const aytVar=()=>Object.keys(AYT_PAY).some(aytHazir);
-  const probTam=d=>!q.mat.some(i=>!i.ek&&PROB_ONCE.includes(i.u))||oc['k:prob']>0&&oc['g:prob']<d;
-  // AYT yeri, temeli hazır ve payından en geride olan derse gider.
+  const say={}, IS_SIRA=Object.fromEntries(DERSLER.map(s=>[s,new Map(q[s].map((i,n)=>[i.id,n]))]));let ekNo='';
+  // Konusu biten dersin süresi karma soruya gider.
   const yer=(s,hedef,d)=>{
-    let y='sos';
-    if(s==='amat'){y=s;verilen[y]+=hedef}
-    else if(s!=='tur'){y=Object.keys(AYT_PAY).filter(aytHazir).sort((a,b)=>verilen[a]/AYT_PAY[a]-verilen[b]/AYT_PAY[b])[0]||'sos';if(y!=='sos')verilen[y]+=hedef}
-    const k=y+d,no=ekNo||(say[k]=(say[k]||0)+1);
+    const k=s+d,no=ekNo||(say[k]=(say[k]||0)+1);
     // Süre gün içinde değişse de tiklenmiş görev aynı kalır.
-    const on=`${y}:${d}:${no}:`,eski=d===bugun&&Object.keys(done).find(i=>i.startsWith(on)),dk=eski?+eski.slice(on.length):hedef;
-    return {id:on+dk,s:y,t:'yer',dk};
+    const on=`${s}:${d}:${no}:`,eski=d===bugun&&Object.keys(done).find(i=>done[i]&&i.startsWith(on)),dk=eski?+eski.slice(on.length):hedef;
+    return {id:on+dk,s,t:'yer',dk};
   };
-  // Bu dersin haftanın kalan günlerindeki dakikası; günün ilk dersinden defter payı düşülür. Hafta içinde bitmeyecek iş başlatılmaz ki yarım işin puanı öbür haftaya kaymasın.
-  const haftaKalan=(y,d,n)=>{let t=0;for(let x=gunEkle(d,1);haftaGunu(x);x=gunEkle(x,1))if(gunTuru(x,a)==='ders')sablon(n++,gunlukDk(x,a)).forEach(([s,k],i)=>{if(s===y||s==='mat'&&y==='prob')t+=k*BLOK-(i?0:DEFTER_TAVAN*DEFTER_DK)-(s==='mat'&&(oc['k:prob']==null||oc['g:prob']===bugun)&&x<gunEkle(basla,10)?PROB_OLC:0)});return t};
-  const KONU=['fiz','kim','biy','tur','geo'], uzun=l=>l.sort((a,b)=>topla(q[b])-topla(q[a]))[0];
+  // Haftanın kalan ders günleri: yarım iş öbür haftaya kaymasın ki puanı da kaymasın.
+  const kalanGun=d=>{let n=0;for(let x=gunEkle(d,1);haftaGunu(x)&&haftaGunu(d);x=gunEkle(x,1))if(gunTuru(x,a)==='ders')n++;return n};
   // Bölümü sırayla doldurur, artan (+) ya da taşan (-) dakikayı döndürür; o dakika sonraki bölüme, günün sonunda tekrara geçer.
-  // Bugün yarım kalan işin arkasındaki iş aynı gün başlamaz: aynı iş bir günde iki kez görünmez, sıra bozulmaz.
-  // Dersi biten yerler o dersin sıra numarasına göre dönüşümlü dağılır: Türkçeninki bir sosyal bir başka, öbürleri bir kalan TYT bir AYT. Numara güne bağlı ki her sabah yeniden kurulunca kaymasın.
-  const doldur=(s,kal,d,gunde,no)=>{
-    const o=[],ilk=x=>q[x][0]&&!gunde.has(q[x][0].id)?q[x][0]:null,koy=(y,i)=>{const sigar=i.kal<kal+ARTIK,dk=sigar?i.kal:kal;gunde.add(i.id);o.push({...i,dk,tam:i.dk,...(!sigar&&{yarim:1})});i.kal-=dk;kal-=dk;if(!i.kal)q[y].splice(q[y].indexOf(i),1)};
-    // Dünden yarım kalan matematik işleri, sıra kimde olursa olsun önce biter.
-    if(['mat','prob','amat'].includes(s))for(const y of ['mat','prob'])while(y!==s&&kal>=ARTIK&&ilk(y)&&ilk(y).kal<ilk(y).dk)koy(y,ilk(y));
-    let y=null,sos=s==='tur'&&no%2===0,tytSira=(s==='tur'?no>>1:no)%2===0;
+  // dene: kuyruğa dokunmadan kaç dakikanın boş kalacağını döndürür.
+  const fonkBekle=i=>i?.u===FONK_ONCE[0]&&q.mat.some(x=>!x.ek&&x.u===FONK_ONCE[1]);
+  const doldur=(s,kal,d,gunde,dene)=>{
+    if(dene)gunde=new Set(gunde);const o=[],l=dene?q[s].slice(0,40).map(i=>({...i})):q[s],koy=(i,zor)=>{const sigar=zor||i.kal<kal+ARTIK,dk=sigar?i.kal:kal;gunde.add(i.id);o.push({...i,dk,tam:i.dk,...(!sigar&&{yarim:1})});i.kal-=dk;kal-=dk;if(!dene)yap[s]+=dk;if(!i.kal)l.splice(l.indexOf(i),1)};
+    const sabitIs=!dene&&d===bugun&&oc['s:'+d]?.is||[];for(const id of sabitIs){const i=kal>0&&!gunde.has(id)&&l.find(i=>i.id===id);if(i&&(!ekNo||i.kal<kal+ARTIK))koy(i,1)}
     while(kal>=ARTIK){
-      if(!y||!ilk(y)){
-        const es={mat:'prob',prob:'mat'}[s],tyt=()=>uzun(['geo','fiz','kim','biy'].filter(ilk))||(ilk('sona')?'sona':null);
-        y=s==='amat'?null:ilk(s)?s:es&&ilk(es)?es:sos?null:tytSira||!aytVar()?tyt():null;
-        if(!y){if(kal<20)break;const i=yer(sos?'tur':s==='tur'?'':s,kal,d);o.push(i);kal-=i.dk;break}
-      }
-      const i=ilk(y);
-      if(i.kal<kal+ARTIK||y!=='sona'&&i.kal-kal<=haftaKalan(i.s,d,sira)){koy(y,i);continue}
-      // Hafta içinde bitmeyecek: boşluğa başka dersin sıradaki işi sığıyorsa o girer, sığmıyorsa hazır olan AYT dersi.
-      const z=uzun(KONU.filter(x=>ilk(x)&&ilk(x).kal<kal+ARTIK));if(z){koy(z,ilk(z));continue}
-      if(kal>=20&&aytVar()){const i=yer('',kal,d);o.push(i);kal-=i.dk}
+      const diger=(MAT.includes(s)?MAT:FEN).filter(x=>x!==s&&yarimMi(q[x][0])).length,n=kalanGun(d),bolunur=i=>{const r=i.kal-kal;return r<=2*BLOK?diger<n:n>1&&!diger};
+      // Bölünemiyorsa sıradaki konunun sığan başı (çoğu zaman ön testi) öne alınır; daha uzağa atlanmaz, karma soru gelir.
+      const j=l.findIndex(x=>x.u!==l[0].u),i=[l[0],j>0&&l[j].t==='soru'&&l[j]].find((i,k)=>i&&!fonkBekle(i)&&!gunde.has(i.id)&&(i.kal<kal+ARTIK||!k&&bolunur(i)));
+      if(i){koy(i);continue}
+      if(kal>=20&&!dene){const y=yer(s,kal,d);o.push(y);kal-=y.dk;yap[s]+=y.dk}
       break;
     }
-    return [o,kal];
+    if(sabitIs.length){const y=IS_SIRA[s];o.sort((a,b)=>(y.get(a.id)??1e4)-(y.get(b.id)??1e4))}
+    return dene?kal:[o,kal];
   };
   // O gün tiklenmiş rutin varsa kimliği ve süresi aynen kalır; eski sürümün süresiz kimliği de.
   const tikli=(d,ad)=>d===bugun&&Object.keys(done).find(k=>done[k]&&k.startsWith(`r:${d}:${ad}`)&&/^(45)?(:|$)/.test(k.slice(13+ad.length)));
   const rutin=(d,ad,s,dk)=>{const e=tikli(d,ad),n=(e||'').split(':')[3];return {s,rutin:ad,isler:[{id:e||`r:${d}:${ad}:${dk}`,s,t:'rutin',ad,dk:+n||dk}]}};
-  let sira=0;for(let d=basla;d<bugun;d=gunEkle(d,1))if(gunTuru(d,a)==='ders')sira++;
   for(let d=bugun;d<=bitis;d=gunEkle(d,1)){
     if(d===gunEkle(bugun,1))ekle(ekSoru.filter(yarin));
-    const tur=gunTuru(d,a), b=[], kutu=[], gunde=new Set(), son=d>=AYT_ARALIK[1], pzt=haftaGunu(d)===1, kisa=durum.kisa?.[d]&&!pzt&&['ders','deneme','acikhazirlik'].includes(tur);let art=0;
-    if(d===AYT_ARALIK[1]&&d>bugun)matDk=probDk=0;
-    // Aralık bitti, konu eksik: temel ve fonksiyon öne, problemler AYT'nin yanına.
-    if(son&&!kapi){const on=i=>i.ek||i.kal<i.dk||AYT_TEMEL.includes(i.u);q.mat=[...q.mat.filter(on),...q.mat.filter(i=>!on(i))]};
-    kapi=son||!kaldi(AYT_ZINCIR);aytGunu=kapi&&!kaldi(AYT_TEMEL)&&verilen.amat<=tytMat&&(!q.mat.length&&!q.prob.length||dersNo('mat',sira)%4!==3);
+    if(d>bugun&&payi(d)!==donem){donem=payi(d);for(const s of DERSLER)yap[s]=0}
+    const tur=gunTuru(d,a), b=[], kutu=[], gunde=new Set(), w=donem[1], kisa=durum.kisa?.[d]&&['ders','acikhazirlik'].includes(tur);let art=0;
+    // Ön testte video düşünce gün yeniden dolar; derslerin sırası ve listedeki işler 's:gün' kaydıyla sabit kalır ki o gün tiklenen iş listeden çıkmasın.
+    const sabit=d===bugun&&oc['s:'+d]?.sira||[], sira=[], sabitle=v=>{v=sabit[sira.length]??v;sira.push(v);return v};
+    const acik=s=>yarimMi(q[s][0])||w[s]&&(!(s in AYT_BAS)||d>=AYT_BAS[s]&&(s!=='amat'||(d>=AYT_SON||!q.mat.some(i=>!i.ek&&AYT_TEMEL.includes(i.u)))&&!fonkBekle(q.amat[0])));
+    // En geride kalan ders. Dünden yarım işi olan önce, bugünkü yere işi sığmayan sona gelir (yarın yine en geridedir).
+    const oran=s=>w[s]?yap[s]/w[s]:1e3, bos=(s,n)=>q[s].length&&doldur(s,n*BLOK,d,gunde,1)>=35, sec=(l,haric=[],n=1)=>sabitle(l.filter(s=>acik(s)&&!haric.includes(s)&&!gunde.has(q[s][0]?.id)).map(s=>[s,yarimMi(q[s][0]),bos(s,n)]).sort((x,y)=>y[1]-x[1]||x[2]-y[2]||oran(x[0])-oran(y[0]))[0]?.[0]), geri=l=>l.reduce((t,s)=>t+yap[s],0)/l.reduce((t,s)=>t+(w[s]||0),0);
     const bolum=(id,dk,l,o)=>{for(const x of l)x.k=id;b.push(...l);if(l.length)kutu.push({id,s:l.find(x=>!x.rutin)?.s||l[0].s,dk,...o})};
-    const ders=(s,n,bas=[],ek)=>{
-      const no=ek?gunFarki(basla,d):dersNo(s==='prob'||s==='amat'?'mat':s,sira-1),[l,kal]=s?doldur(s,n*BLOK+(ek?0:art)-bas.reduce((t,x)=>t+x.isler[0].dk,0),d,gunde,no):[[],n*BLOK],g=[];if(!ek)art=kal;
+    const ders=(s,n,ek)=>{
+      const [l,kal]=doldur(s,n*BLOK+(ek?0:art),d,gunde),g=[];if(!ek)art=kal;
       for(const i of l){const x=g.at(-1);if(x&&x.u&&x.u===i.u)x.isler.push(i);else g.push({s:i.s,u:i.u,isler:[i],...(ek&&{ek:1})})}
       // Ek görev tam 50 dakikadır; işe sığmayan kısmı yanlış defterine gider.
       if(ek&&kal>0){const x=rutin(d,ek,'tek',Math.max(5,kal));x.rutin=x.isler[0].ad='yanlis';g.push({...x,ek:1})}
-      bolum(ek||s,n*BLOK,[...bas,...g]);
+      bolum(ek||s,n*BLOK,g);
     };
-    // Matematik günü kimin: kapı açıksa AYT'nin sırası; oturmamış konunun ek sorusu; kapı kapalıyken zincirin bitmemiş yarısı; sonra konu ile problemden geride kalan.
-    const matSec=olcum=>{
-      const v=s=>q[s].length>0,z=s=>q[s].some(i=>!i.ek&&AYT_ZINCIR.includes(i.u)),e=['mat','prob'].find(s=>q[s].some(i=>i.ek)),temel=son&&kaldi(AYT_TEMEL);
-      if(aytGunu)return 'amat';if(!v('mat')||!v('prob'))return v('mat')?'mat':'prob';if(e)return e;
-      if(!kapi&&z('mat')!==z('prob'))return z('mat')?'mat':'prob';
-      return olcum||(probTam(d)&&!temel?probDk>=matDk:probDk*2>=matDk)?'mat':'prob';
+    const M=tur==='acikhazirlik'?GUN_DK:gunlukDk(d,a), dolu=()=>b.reduce((t,x)=>t+topla(x.isler),0);
+    // Yalnız bugünün bilinenleri: dünden kalan sorular. Deneme günü defter açılmaz.
+    const defter=()=>{const n=d!==bugun||kisa?0:tikli(d,'defter')||(cozListe(durum.net,durum.analiz,d).length+gunDefter(durum.net,durum.analiz,d).length)*DEFTER_DK;return n?[rutin(d,'defter','tek',n)]:[]};
+    // Günün son bloğu: soru defteri, gerekiyorsa paragraf, kalan dakika tekrar.
+    const tekrar=()=>{
+      const l=tur==='deneme'?[]:defter(),kal=()=>M-dolu()-l.reduce((t,x)=>t+topla(x.isler),0);
+      if(kal()>=35&&(tikli(d,'paragraf')||paragrafVar(d,durum.net||{},bugun)))l.push(rutin(d,'paragraf','tur',25));
+      if(kal()<5&&l[0]?.rutin==='defter')l[0]=rutin(d,'defter','tek',l[0].isler[0].dk+kal());
+      if(kal()>=5||tikli(d,'tekrar'))l.push(rutin(d,'tekrar','tek',kal()));
+      bolum('tek',BLOK,l);
     };
-    const mat=(n,bas=[],olcum)=>ders(matSec(olcum),n,bas);
-    const tekrar=d=>{
-      const M=tur==='ders'?gunlukDk(d,a):GUN_DK,kal=M-b.reduce((t,x)=>t+topla(x.isler),0),n=+(tikli(d,'tekrar')||'').split(':')[3];
-      if(n&&!tikli(d,'paragraf'))pr=n<=kal-20?rutin(d,'paragraf','tur',25):null;
-      bolum('tek',M-topla(kutu),[...(pr?[pr]:[]),rutin(d,'tekrar','tek',Math.max(5,kal-(pr?25:0)))]);
-    };
-    let pr=null;
-    // Yalnız bugünün bilinenleri: dünden kalan sorular ve ilk günlerin problem ölçümü. Deneme günü defter açılmaz.
-    const ilkIs=()=>{const n=d!==bugun||kisa?0:tikli(d,'defter')||(cozListe(durum.net,durum.analiz,d).length+gunDefter(durum.net,durum.analiz,d).length)*DEFTER_DK;return n?[rutin(d,'defter','tek',n)]:[]};
-    const olc=()=>d===bugun&&(tikli(d,'probolc')||q.prob.length&&d<gunEkle(basla,10)&&(oc['k:prob']==null||oc['g:prob']===d))?[rutin(d,'probolc','prob',PROB_OLC)]:[];
-    if(kisa){mat(1);const kal=Math.max(5,KISA_DK-b.reduce((t,x)=>t+topla(x.isler),0));bolum('tek',KISA_DK-BLOK,[tikli(d,'tekrar')?rutin(d,'tekrar','tek',kal):rutin(d,'paragraf','tur',kal)])}
-    else if(tur==='acikhazirlik'){bolum('acik',200,[rutin(d,'acik','acik',200)]);mat(1,ilkIs());pr=rutin(d,'paragraf','tur',25);tekrar(d)}
-    else if(tur==='deneme'||tur==='son'){
-      const ad=tur==='son'?sonDeneme1(d):aytDenemeMi(d,a)?'aytdeneme':'deneme',dk=ad==='deneme'?165:180,l=pzt||tur==='deneme'?[]:ilkIs(),yanlis=n=>{const kal=n-l.reduce((t,x)=>t+x.isler[0].dk,0);bolum('yanlis',n,[...l,...(kal<5?[]:[rutin(d,'yanlis','tek',kal)])])};
-      if(ad){bolum('den',dk,[rutin(d,ad,'den',dk)],{sinav:1});bolum('analiz',50,[rutin(d,'analiz','den',50)])}
-      if(tur==='deneme')mat(1);else if(gunFarki(d,TYT_GUN)>2)yanlis(ad?50:250);
-      else{yanlis(120);bolum('tur',25,[rutin(d,'paragraf','tur',25)])}
-      if(b.length&&(tur==='deneme'||gunFarki(d,TYT_GUN)>2)){if(!ad)pr=rutin(d,'paragraf','tur',25);tekrar(d)}
+    if(kisa){ders(sec(MAT),1);bolum('tek',KISA_DK-BLOK,[rutin(d,'tekrar','tek',Math.max(5,KISA_DK-dolu()))])}
+    else if(tur==='acikhazirlik'){bolum('acik',200,[rutin(d,'acik','acik',200)]);ders(sec(MAT),1);tekrar()}
+    else if(tur==='deneme'){
+      const ayt=aytDenemeMi(d,a),[x,y]=ayt?[180,70]:[165,85],n=(M-GUN_DK)/BLOK;
+      bolum('den',x,[rutin(d,ayt?'aytdeneme':'deneme','den',x)],{sinav:1});bolum('analiz',y,[rutin(d,'analiz','den',y)]);
+      // Pazartesinin fazla blokları AYT matematiğin, AYT günününki en geride kalan AYT dersinin.
+      if(n>0)ders(ayt?sec(Object.keys(AYT_BAS)):acik('amat')?'amat':sec(MAT),n);
+      tekrar();
     }
+    else if(tur==='son'){const l=defter(),kal=120-l.reduce((t,x)=>t+topla(x.isler),0);bolum('yanlis',120,[...l,rutin(d,'yanlis','tek',kal)]);bolum('tur',25,[rutin(d,'paragraf','tur',25)])}
     else if(tur==='ders'){
-      const l=sablon(sira++,gunlukDk(d,a));l.forEach(([s,n],i)=>{const bas=i?[]:ilkIs(),p=s==='mat'?olc():[];s==='mat'?mat(n,[...bas,...p],p.length):ders(s,n,bas)});
-      if(tikli(d,'paragraf')||paragrafVar(d,durum.net||{},bugun))pr=rutin(d,'paragraf','tur',25);
-      tekrar(d);
+      // En çok dört ders; matematik, problem, geometri art arda en çok iki blok.
+      const br=bransDers(d),r=M/BLOK-1-!!br-4,m=sec(MAT,[],2);ders(m,2);const f=sec(FEN,[],2);ders(f,2);
+      const k=br?br==='amat'?0:r:sabitle(geri(MAT)<=geri(FEN)?Math.min(2,r):Math.floor(r/2));
+      if(k)ders(sec(MAT,[m],k),k);if(r-k)ders(sec(FEN,[f],r-k),r-k);
+      if(br)bolum('brans',BLOK,[rutin(d,'brans',br,BLOK)]);
+      tekrar();
     }
-    const top=topla(b.flatMap(x=>x.isler));
-    if(!kisa&&(['ders','deneme','acikhazirlik'].includes(tur)||tur==='son'&&gunFarki(d,TYT_GUN)>2))for(let i=0;i<(durum.ek?.[d]||0);i++){ekNo='e'+i;if(tur==='son')ders('',1,[],'ek'+i);else{const s=['mat','fiz','geo','kim'][i%4];ders(s==='mat'?matSec():s,1,[],'ek'+i)}ekNo=''}
+    const top=dolu();
+    if(!kisa&&['ders','deneme','acikhazirlik'].includes(tur))for(let i=0;i<(durum.ek?.[d]||0);i++){ekNo='e'+i;ders(sec(DERSLER),1,'ek'+i);ekNo=''}
     for(const x of b)x.dk=topla(x.isler);
-    for(const i of b.flatMap(x=>x.isler))if(i.u){if(i.s==='mat')matDk+=i.dk;if(i.s==='prob')probDk+=i.dk;if(kapi&&tytMi(i))tytMat+=i.dk}
-    gunler.push({d,tur,b,kutu,kapi,dk:topla(b),ana:top});
+    gunler.push({d,tur,b,kutu,sira,dk:topla(b),ana:top});
   }
   return gunler;
 }
-// Günün blokları: sınav bölünmez, öbür bölümler 50 dakikalık parçalara ayrılır. mola: bloktan sonraki dakika; dördüncü bloktan ve sınavdan sonra uzun; 7 blok ve üstünde yemek molası 30.
+// Günün blokları: sınav bölünmez, öbür bölümler 50 dakikalık parçalara ayrılır. mola: bloktan sonraki dakika; ilk 200 dakikadan sonra yemek molası, 7 blok ve üstünde 40, altında 20.
 function bloklar(g){
-  const o=g.kutu.flatMap(x=>x.sinav?[{k:x.id,s:x.s,dk:x.dk,sinav:1}]:Array.from({length:Math.ceil(x.dk/BLOK)},(_,i)=>({k:x.id,s:x.s,dk:Math.min(BLOK,x.dk-i*BLOK)})));
-  o.forEach((b,i)=>b.mola=i===o.length-1?0:i===3&&o.length>6?30:b.sinav||i===3||i===6&&o.length>7?20:10);return o;
+  const o=g.kutu.flatMap(x=>x.sinav?[{k:x.id,s:x.s,dk:x.dk,sinav:1}]:Array.from({length:Math.ceil(x.dk/BLOK)},(_,i)=>({k:x.id,s:x.s,dk:Math.min(BLOK,x.dk-i*BLOK)}))),top=o.reduce((t,b)=>t+b.dk,0);
+  let c=0;o.forEach((b,i)=>{const once=c;c+=b.dk;b.mola=i===o.length-1?0:once<200&&c>=200?top>GUN_DK?40:20:10});return o;
 }
 // Biten konu 3, 10, 30 gün sonra tekrar kuyruğuna girer; oturmadıysa 1, 4, 10, 30, sağlamsa yalnız 10, 30.
 // Bir tekrar 20 dakikada 3, 45 dakikada 6 konu alır (yaklaşık 7,5 dakikada bir); sığmayan sonraki güne kalır.
@@ -290,10 +265,9 @@ function tekrarlar(units,done,d,olcum={},n=3){
   for(const k of Object.keys(done).filter(k=>/^r:[^:]+:tekrar(45)?(:\d+)?$/.test(k)&&done[k]&&k.slice(2,12)<d).sort()){const [,g,ad,dk]=k.split(':');cek(g,dk?tekrarSay(+dk):TEKRAR_SAY[ad],olcum['t:'+k])}
   return cek(d,n);
 }
+// Programdaki dakikalar: TYT, AYT, ikisinin içindeki yeni konu işi.
 function ozet(gunler){
-  let tyt=null,ayt=0,sos=0,yeni=0;
-  for(const g of gunler)for(const b of g.b)for(const i of b.isler){if(i.t==='video'||i.t==='soru'){tyt=g.d;yeni+=i.dk}if(i.t==='yer')i.s==='sos'?sos+=i.dk:ayt+=i.dk}
-  return {tyt,ayt,sos,yeni};
+  const o={tyt:0,ayt:0,yeni:0};for(const g of gunler)for(const b of g.b)for(const i of b.isler)if(i.t!=='rutin'){o[aytIs(i)?'ayt':'tyt']+=i.dk;if(i.t!=='yer')o.yeni+=i.dk}return o;
 }
 /* Puan: 1 dakika iş 1 puan, kapı ve kütüphane tikleri 10'ar. Hafta pazartesi başlar.
    Hepsi tiklerden hesaplanır, ayrıca saklanmaz; rank haftanın hedefine göre yüzdedir ki süre artınca adil kalsın. */
@@ -308,9 +282,9 @@ function gununAyari(d,ayar={}){
 }
 function gunHedefi(d,ayar){
   if(d<BASLANGIC) return 0;
-  const a=gununAyari(d,ayar),t=gunTuru(d,a),M=gunlukDk(d,a),n=gunFarki(d,TYT_GUN);
-  if(yeniMi(d,a)){const h={ders:gunlukDk(d,ayar),deneme:GUN_DK,acikhazirlik:GUN_DK,son:n>2?GUN_DK:145}[t];return h?h+20:0}
-  const h={ders:M,deneme:Math.max(aytDenemeMi(d,{...VARSAYILAN,...ayar})?255:240,M),acikhazirlik:Math.max(145,M),son:n>2&&n%3===0?240:n>2&&n%3===2?255:145}[t];
+  const a=gununAyari(d,ayar),t=gunTuru(d,a),M=gunlukDk(d,a);
+  if(yeniMi(d,a)){const h={ders:gunlukDk(d,ayar),deneme:gunlukDk(d,ayar),acikhazirlik:GUN_DK,son:145}[t];return h?h+20:0}
+  const h={ders:M,deneme:Math.max(240,M),acikhazirlik:Math.max(145,M)}[t];
   return h?h+20:0;
 }
 const haftaHedefi=(pz,ayar)=>[0,1,2,3,4,5,6].reduce((t,i)=>t+gunHedefi(gunEkle(pz,i),ayar),0);
@@ -321,7 +295,7 @@ function isPuani(id,g,ayar,is){
   if(t==='y') return 10;
   if(d==='z1') return EK_SORU;
   if(t==='r') return +dk||(ad==='acik'?Math.max(60,gunlukDk(d,gununAyari(d,ayar))-85):RUTIN_DK[ad]||40);
-  return t in AYT_PAY||t==='sos'?+dk||75:0;
+  return DERSLER.includes(t)||t==='sos'?+dk||75:0;
 }
 // "Bitirdim" ile topluca geçilen konular (sonu t) puan vermez.
 function haftaPuanlari(done,ayar,is){
@@ -330,36 +304,41 @@ function haftaPuanlari(done,ayar,is){
 // Günlük bloklar tam bölünmediği için dolu bir liste hedefin en çok 10 puan altında kalabiliyor; Elmas'ta 15 puan tolerans var.
 const rankEsik=(i,hedef)=>{const [,oran,ek]=RANK[i];return Math.max(0,Math.ceil(hedef*oran-1e-6)+(oran===1&&!ek?-15:ek))};
 const rankNo=(puan,hedef)=>hedef?RANK.filter((x,i)=>puan>=rankEsik(i,hedef)).length-1:0;
-// Haftanın yüzde kaçı yapılıyorsa plan o hızda ilerler: tahmin böylece puanla birebir orantılı.
+// Haftanın yüzde kaçı yapılırsa TYT'ye ve AYT'ye kaç dakika düşer. %80'in altında süre artmaz, bugünkü blok sayısında kalır.
 // ek: haftalık hedefin üstüne çıkan dakika, haftanın 6 çalışma gününe bölünür.
 function tempo(gunler,oran,ek=0,ayar={}){
-  const l=[];for(const g of gunler)for(const b of g.b)for(const i of b.isler)if(i.t!=='rutin')l.push([i.t!=='yer'?'tyt':i.s==='sos'?'sos':'ayt',i.dk,AYT_ZINCIR.includes(i.u)]);
-  const top=l.filter(x=>x[0]==='tyt').reduce((t,x)=>t+x[1],0),zincir=l.findLastIndex(x=>x[2]),o={tyt:0,ayt:0,sos:0,bitis:null,kapi:null};let j=0;
-  for(const g of gunler){
-    const ders=g.b.reduce((t,b)=>t+b.isler.reduce((u,i)=>u+(i.t!=='rutin'?i.dk:0),0),0);
-    let kal=oran*ders+(ek&&ders?Math.max(0,ek/6-(g.dk+20-gunHedefi(g.d,ayar))):0);
-    while(kal>1e-6){if(j>=l.length){o.ayt+=kal;break}const x=Math.min(kal,l[j][1]);o[l[j][0]]+=x;l[j][1]-=x;kal-=x;if(l[j][1]<1e-6)j++}
-    if(!o.bitis&&o.tyt>=top-1e-3)o.bitis=g.d;
-    if(!o.kapi&&zincir>=0&&j>zincir)o.kapi=g.d;
-  }
+  const o={tyt:0,ayt:0},simdi=gunler.length?gunlukDk(gunler[0].d,ayar):GUN_DK;
+  for(const g of gunler){const z=ozet([g]),t=z.tyt+z.ayt;if(!t)continue;const k=oran*(oran<.8?Math.min(1,simdi/gunlukDk(g.d,ayar)):1)+ek/6/t;o.tyt+=z.tyt*k;o.ayt+=z.ayt*k}
   return o;
 }
-/* Hedef: Marmara EE (İngilizce), 2026'da son giren sıra. Eğri 151 EE programının son giren netlerinden; tipik sapma 1,2 kat. */
-const HEDEF_SIRA=31740, siraTahmin=(tyt,ayt)=>Math.exp(14.2123-.019886*tyt-.032227*ayt);
-// [gün, TYT, AYT]: AYT sütunu, 64 netin programdaki AYT saatine orantılı payı. Aradaki günler doğrusal.
-const CIZGI=[['2026-12-23',47,0],['2027-01-31',62,0],['2027-03-15',78,14],['2027-04-30',86,42],['2027-05-31',90,59],['2027-06-19',90,64]];
+/* Hedef: ilk 30 bin; Marmara EE'nin (İngilizce) son gireni 2025'te 30.158., 2026'da 31.740. sıradaydı.
+   Puan: YÖK Atlas'taki son girenlerin test netlerinden çıkarılan katsayılar. Net toplamı tipik dağılımla testlere bölünür. Sıra: [puan, sıra] noktaları arasında üstel ara değer. */
+const HEDEF_SIRA=30000, PUAN={
+ 2025:{c:132.35405,t:[1.26542,1.27811,1.27792,.98755],a:[2.98649,2.47921,2.53286,2.57718],s:[[450,46142],[470,29410],[490,16140]]},
+ 2026:{c:129.31393,t:[1.26382,1.40228,1.32701,1.03187],a:[3.02918,2.48338,2.48338,2.55237],s:[[470,44919],[490,27402],[510,12887]]}};
+const TYT_PAY=[[34,14,25,17],[35,16,33,18]], AYT_NET=[33,12,12,12], carp=(x,y)=>x.reduce((t,v,i)=>t+v*y[i],0);
+const aytDeger=y=>carp(PUAN[y].a,AYT_NET)/69, tytPuan=(t,y)=>carp(PUAN[y].t,TYT_PAY[0].map((v,i)=>v+(TYT_PAY[1][i]-v)*(t-90)/12));
+const puan=(tyt,ayt,y,not=89)=>PUAN[y].c+tytPuan(tyt,y)+ayt*aytDeger(y)+.6*not;
+const puanSira=(p,y)=>{const s=PUAN[y].s,i=p<s[1][0]?0:1,[[a,x],[b,z]]=[s[i],s[i+1]];return Math.exp(Math.log(x)+(p-a)/(b-a)*Math.log(z/x))};
+const hedefPuan=y=>{let a=400,b=540;for(let i=0;i<40;i++){const m=(a+b)/2;puanSira(m,y)>HEDEF_SIRA?a=m:b=m}return a};
+// İki yılın ortası: 2027'nin zorluğu bilinmiyor.
+const siraTahmin=(tyt,ayt,not)=>Math.sqrt(puanSira(puan(tyt,ayt,2025,not),2025)*puanSira(puan(tyt,ayt,2026,not),2026));
+// Bu TYT netiyle hedefe çıkaran AYT neti; yıl verilmezse iki yılın ortası.
+const gerekAyt=(tyt,not=89,y)=>y?(hedefPuan(y)-puan(tyt,0,y,not))/aytDeger(y):(gerekAyt(tyt,not,2025)+gerekAyt(tyt,not,2026))/2;
+// Tek yol değil, örnek yol: aynı sıraya başka netlerle de çıkılır (gerekAyt). [gün, TYT, AYT]: kontrol günlerindeki aralıkların ortası (Codex ile ortak yol). Aradaki günler doğrusal.
+const CIZGI=[['2026-12-23',47,0],['2027-01-31',60,6],['2027-03-15',73,27],['2027-04-30',85,49],['2027-05-31',93,62],['2027-06-19',95,67]];
 function cizgi(d,n){
   const i=CIZGI.findIndex(x=>x[0]>=d);if(i<1)return CIZGI.at(i<0?-1:0)[n];
   const [a,b]=[CIZGI[i-1],CIZGI[i]];return a[n]+(b[n]-a[n])*gunFarki(a[0],d)/gunFarki(a[0],b[0]);
 }
 // AYT_HIZ: 1 net 6-10 saat, benim varsayımım. AYT denemesi ve 60 saat çalışma birikince kişinin kendi hızı kullanılır; ilk netler kolay geldiği için üst sınır yine 6, alt sınır 20 saat.
 const AYT_HIZ=[1/10,1/6];
-// Kalan çalışma 60 saatin altına indikçe TYT artışı da küçülür (benim varsayımım). z: tempo() sonucu. b: {tyt, ayt: son denemelerin ortalaması (ayt yoksa null), kalan: bitmemiş TYT dakikası, yapilan: AYT saati}
+// Kalan çalışma 60 saatin altına indikçe TYT artışı da küçülür (benim varsayımım). z: tempo() sonucu. b: {tyt, ayt: son denemelerin ortalaması (ayt yoksa null), plan: programın tamamındaki TYT dakikası, yapilan: AYT saati, not}
 function olasi(z,b){
-  const pay=(b.kalan>0?Math.min(1,z.tyt/b.kalan):1)*Math.min(1,(z.tyt+z.ayt)/3600), t=n=>b.tyt+Math.max(0,n-b.tyt)*pay, sa=z.ayt/60;
+  const pay=(b.plan>0?Math.min(1,z.tyt/b.plan):1)*Math.min(1,(z.tyt+z.ayt)/3600), t=n=>b.tyt+Math.max(0,n-b.tyt)*pay, sa=z.ayt/60;
   const olculen=b.hiz??(b.ayt!=null&&b.yapilan?b.ayt/b.yapilan:null),kendi=olculen!=null&&b.yapilan>=60?Math.min(AYT_HIZ[1]/1.15,Math.max(1/20,olculen)):0, hiz=kendi?[kendi*.85,kendi*1.15]:AYT_HIZ;
   const a=h=>Math.min(Math.max(70,b.ayt||0),(b.ayt??b.yapilan*h)+sa*h);
-  const iyi=siraTahmin(t(90),a(hiz[1])),kotu=siraTahmin(t(80),a(hiz[0]));
+  const iyi=siraTahmin(t(97),a(hiz[1]),b.not),kotu=siraTahmin(t(86),a(hiz[0]),b.not);
   return {iyi,kotu,orta:Math.sqrt(iyi*kotu),kendi:!!kendi};
 }
 
@@ -371,8 +350,7 @@ function rapor(units,olcum,done,d){
   return o;
 }
 
-/* Yol: biten duraklar bittiği sırayla, kalanlar programdaki günüyle dizilir. AYT kaynakları gelene kadar her 50 AYT saati bir kamp. */
-const KAMP=3000;
+/* Yol: biten duraklar bittiği sırayla, kalanlar programdaki günüyle dizilir. */
 function duraklar(units,done,gunler,bugun,ayar={},olcum={}){
   const q=isler(units,hizOn(bugun,ayar)),harc=harcanan(olcum,bugun),son={},sigan={},l=[],gun=k=>done[k].slice(0,10);
   for(const g of gunler)for(const b of g.b)for(const i of b.isler)if(i.u){son[i.u]=g.d;sigan[i.u]=(sigan[i.u]||0)+(done[i.id]?0:i.dk)}
@@ -381,15 +359,7 @@ function duraklar(units,done,gunler,bugun,ayar={},olcum={}){
     const x=q[u.s].filter(i=>i.u===u.id),b=x.filter(i=>done[i.id]),ok=b.length===x.length,kalan=x.reduce((t,i)=>t+(done[i.id]?0:kalanIs(i,harc)),0);
     l.push({id:u.id,tur:'konu',s:u.s,ad:u.n,ok,d:ok?b.map(i=>gun(i.id)).sort().at(-1):sigan[u.id]>=kalan?son[u.id]:null,yapilan:topla(b),kalan});
   }
-  const aytTik=Object.keys(done).filter(k=>done[k]&&k.split(':')[0] in AYT_PAY).map(k=>[gun(k),+k.split(':')[3]||75]),yapilan=aytTik.reduce((t,x)=>t+x[1],0);
-  const akis=[...aytTik.filter(x=>x[0]<bugun).sort((a,b)=>a[0]<b[0]?-1:1),...gunler.flatMap(g=>g.b.flatMap(b=>b.isler.filter(i=>i.t==='yer'&&i.s in AYT_PAY).map(i=>[g.d,i.dk])))];
-  let top=0,k=1;for(const [d,dk] of akis){top+=dk;while(top>=KAMP*k&&k<=8){const y=Math.max(0,Math.min(KAMP,yapilan-KAMP*(k-1)));l.push({id:'kamp'+k,tur:'kamp',s:'amat',ad:`AYT kampı ${k}: ${k*50} saat`,ok:y>=KAMP,d,yapilan:y,kalan:KAMP-y});k++}}
-  // Başlanmış ama programa sığmayan kamp listede kalır, yoksa karakter geri düşer.
-  if(k<=8&&yapilan>KAMP*(k-1))l.push({id:'kamp'+k,tur:'kamp',s:'amat',ad:`AYT kampı ${k}: ${k*50} saat`,ok:false,d:null,yapilan:yapilan-KAMP*(k-1),kalan:KAMP*k-yapilan});
-  const zincir=units.filter(u=>AYT_ZINCIR.includes(u.id)).map(u=>l.find(x=>x.id===u.id)),hazir=zincir.every(x=>x.ok),acik=hazir||bugun>=AYT_ARALIK[1];
-  l.push({id:'kapi',tur:'kapi',s:'amat',ad:'AYT kapısı',ok:acik,d:acik?(hazir?zincir.map(x=>x.d).sort().at(-1):AYT_ARALIK[1]):gunler.find(g=>g.kapi)?.d||AYT_ARALIK[1],yapilan:0,kalan:30});
-  const sira={konu:0,kamp:1,kapi:2};
-  l.sort((a,b)=>b.ok-a.ok||(a.d||TYT_GUN).localeCompare(b.d||TYT_GUN)||sira[a.tur]-sira[b.tur]);
+  l.sort((a,b)=>b.ok-a.ok||(a.d||TYT_GUN).localeCompare(b.d||TYT_GUN));
   for(const [id,ad,d] of [['tyt','TYT',TYT_GUN],['ayt','AYT',AYT_GUN]])l.push({id,tur:'sinav',s:'den',ad,ok:bugun>d,d,yapilan:0,kalan:1e5});
   // Karakter, biten son durak ile sıradaki durak arasındadır; her tik ileri götürür, konu bitince durağa varır.
   // Pay sıradaki durağa bağlı değil: program gece değişince karakter geri gitmesin.
@@ -411,7 +381,9 @@ function recete(net,analiz){
 const toplamNet=n=>['t','m','s','f','k','b'].reduce((u,k)=>u+(+n[k]||0),0), sonDeneme=(net,ayt,n)=>Object.entries(net).filter(([k,x])=>x&&k.endsWith(':ayt')===ayt).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,n);
 // Hedef çizgisinden sapma: her deneme kendi gününün çizgisiyle ölçülür. Ortalamayı bugünkü çizgiyle ölçmek, yükselen birini geride gösterir.
 const sapma=(net,ayt)=>{const l=sonDeneme(net,ayt,4);return l.length?l.reduce((t,[k,n])=>t+toplamNet(n)-cizgi(k.slice(0,10),ayt?2:1),0)/l.length:null};
+// İki sınavın birlikte sapması, AYT neti cinsinden: birinin fazlası ötekinin açığını kapatır. İkisi de yoksa null.
+const denge=net=>{const t=sapma(net,false),a=sapma(net,true);return t==null||a==null?null:a+gerekAyt(0)-gerekAyt(t)};
 // AYT hızı: denemelerdeki net / o güne kadarki AYT saati.
 const aytHizi=(net,saat)=>{const l=sonDeneme(net,true,4),s=l.reduce((t,[k])=>t+saat(k.slice(0,10)),0);return s>0?l.reduce((t,[,n])=>t+Math.max(0,toplamNet(n)),0)/s:null};
 const ortalama=(net,ayt,n=4)=>{const l=sonDeneme(net,ayt,n);return l.length?l.reduce((t,[,x])=>t+toplamNet(x),0)/l.length:null};
-if(typeof module!=='undefined')module.exports={seviye,seviyeYaz,gunlukDk,DK_TAVAN,plan,isler,ozet,tekrarlar,gunTuru,gunEkle,gunFarki,haftaGunu,VARSAYILAN,RANK,haftaBasi,gunHedefi,haftaHedefi,haftaPuanlari,rankNo,rankEsik,tempo,AYT_ZINCIR,AYT_ORTAK,AYT_TEMEL,AYT_ARALIK,HEDEF_SIRA,siraTahmin,CIZGI,cizgi,olasi,SONA,duraklar,kasaGunu,kasaBekleyen,recete,ortalama,sapma,aytHizi,aytDenemeMi,paragrafVar,AYT_DENEME,TEKRAR_SAY,isPuani,HIZ,HIZ_GUN,DEFTER_TAVAN,DEFTER_DK,COZ_TAVAN,cozListe,gunDefter,YENI,GUN_DK,BLOK,KAT,PROB_ONCE,yeniMi,isDk,harcanan,kalanIs,hizOn,hizHesap,bloklar,rapor,tekrarSay,defterHal,defterGun,defterBekleyen,defterListe,defterCevap,ARALAR};
+if(typeof module!=='undefined')module.exports={seviye,seviyeYaz,gunlukDk,DK_TAVAN,plan,isler,onTest,ozet,tekrarlar,gunTuru,gunEkle,gunFarki,haftaGunu,VARSAYILAN,RANK,haftaBasi,gunHedefi,haftaHedefi,haftaPuanlari,rankNo,rankEsik,tempo,AYT_BAS,AYT_TEMEL,AYT_SON,AYT_GEO,aytIs,MAT,FEN,DERSLER,PAY,payi,HEDEF_SIRA,puan,puanSira,siraTahmin,gerekAyt,denge,CIZGI,cizgi,olasi,SONA,duraklar,kasaGunu,kasaBekleyen,recete,ortalama,sapma,aytHizi,aytDenemeMi,AYT_DENEME,bransDers,baslama,paragrafVar,TEKRAR_SAY,isPuani,HIZ,HIZ_GUN,DEFTER_TAVAN,DEFTER_DK,COZ_TAVAN,cozListe,gunDefter,YENI,GUN_DK,BLOK,KAT,yeniMi,isDk,harcanan,kalanIs,hizOn,hizHesap,bloklar,rapor,tekrarSay,defterHal,defterGun,defterBekleyen,defterListe,defterCevap,ARALAR};

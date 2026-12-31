@@ -6,26 +6,27 @@ const GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartes
 const KISA=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
 const tarih=d=>+d.slice(8,10)+' '+AY[+d.slice(5,7)-1];
 const DERS={mat:'Matematik',prob:'Problemler',geo:'Geometri',fiz:'Fizik',kim:'Kimya',biy:'Biyoloji',tur:'Türkçe',sos:'Sosyal',den:'Deneme',tek:'Tekrar',acik:'Açık öğretim',amat:'AYT matematik',afiz:'AYT fizik',akim:'AYT kimya',abiy:'AYT biyoloji'};
-const HOCA={mat:'Eyüp B.',prob:'Eyüp B.',geo:'Eyüp B.',fiz:'Altuğ Güneş',kim:'Ferrum',biy:'Biosem',tur:'Emek Taştan'};
+const HOCA={mat:'Eyüp B.',prob:'Eyüp B.',geo:'Eyüp B.',fiz:'Altuğ Güneş',kim:'Ferrum',biy:'Biosem',tur:'Emek Taştan',amat:'Eyüp B.',afiz:'Altuğ Güneş',akim:'Görkem Şahin',abiy:'Dr. Biyoloji'};
 const RUTIN={
  paragraf:['Paragraf: 20 soru','Limit ya da Apotemi. Süre tut, yanlışını işaretle.'],
  tekrar:['Tekrar ve yanlışlar',''],
  tekrar45:['Tekrar ve yanlışlar',''],
- probolc:['Problem kontrolü','5 kolay sayı problemi çöz, süre 15 dakika.'],
  defter:['Dünün soruları','Yapamadıkların geri geldi. Kitabı aç, çözüme bakmadan dene.'],
  yanlis:['Yanlış defteri','Son denemelerde kaçan soruları kapatıp yeniden çöz.'],
- deneme:['TYT denemesi','165 dakika, tek oturuş. Mümkünse 10.15\'te başla, sınav saati.'],
- aytdeneme:['AYT denemesi','180 dakika: matematik ve fen. Çalışmadığın konuyu boş geç. Mümkünse 10.15\'te başla.'],
+ deneme:['TYT denemesi','165 dakika, tek oturuş. Sosyali de çöz.'],
+ aytdeneme:['AYT denemesi','180 dakika: matematik ve fen. Çalışmadığın konuyu boş geç.'],
+ brans:['Kısa AYT denemesi','25 dakikada çalıştığın konulardan 15 soru, 25 dakika yanlışlarına bak.'],
  analiz:['Deneme analizi','Dört adım: kör tur, anahtar, sebep, reçete. Yeniden çözme bir sonraki ders gününde.'],
  acik:['Açık öğretim sınavına çalış','Önce geçme notuna en uzak olduğun ders.']};
 const BIRIM=Object.fromEntries(UNITS.map(u=>[u.id,u]));
 // IS: puan ve ad için bütün işler, eski fizik videoları dahil. ISLER ve HEPSI: bugünün hızıyla süreler.
 const IS=Object.fromEntries(Object.values(isler(UNITS)).flat().map(i=>[i.id,i]));for(const u in ESKI_FIZ)for(const id in ESKI_FIZ[u])IS[id]={id,u,s:'fiz',t:'video',ham:ESKI_FIZ[u][id]};
+for(const u of UNITS)for(const v of u.x)IS[v[0]]??={id:v[0],u:u.id,s:u.s,t:'video',ham:v[1]};
 let ISLER,HEPSI;const hizKur=()=>{ISLER=isler(UNITS,hizOn(bugun,D.ayar));HEPSI=Object.values(ISLER).flat()};
 const KEY='yksyolu1';
 const kalanDk=()=>{const h=harcanan(D.olcum,bugun);return HEPSI.filter(i=>!bittiMi(i.id)||D.done[i.id]===bugun).reduce((t,i)=>t+kalanIs(i,h),0)};
 let D={done:{},ayar:{},ek:{},kisa:{},net:{},analiz:{},olcum:{}}, sekme='bugun', acikHafta=null, alt=null, bugun=bugunKi(), P=[], yurume=0, konum=0;
-try{const y=JSON.parse(localStorage.getItem(KEY)||'null');if(y)D={...D,...y}}catch{}
+try{const y=JSON.parse(localStorage.getItem(KEY)||'null');if(y)D={...D,...y}}catch{try{localStorage.setItem(KEY+'bozuk',localStorage.getItem(KEY))}catch{}} // okunamayan kayıt ezilmeden önce kopyalanır
 hizKur();
 
 /* Kayıt yalnız bu cihazda. */
@@ -63,16 +64,16 @@ function hafta(){
 const rankCubuk=h=>`<div class="rc" role="img" aria-label="${h.puan} puan, hedef ${h.hedef}"><i style="width:${Math.min(100,h.hedef?h.puan/h.esik(ENUST)*100:0)}%"></i>${RANK.slice(1,-1).map((x,i)=>`<b style="left:${h.esik(i+1)/h.esik(ENUST)*100}%"></b>`).join('')}</div>`;
 const siradaki=h=>h.n<ENUST?`${rankAd(h.n+1)} için ${h.esik(h.n+1)-h.puan} puan`:'En üst rank. Artık dinlenmek de serbest.';
 const rankSerit=()=>{const h=hafta();return h.hedef?`<button class="k serit" data-rank="1">${rozet(h.n)}<span><b>${rankAd(h.n)}</b><small>${h.puan} puan · ${siradaki(h)}</small>${rankCubuk(h)}</span></button>`:''};
-// Kaba sıra: okul puanı eğrinin ortalamasından (diploma notu 89) uzaklaştıkça 1 not yaklaşık %1 sıra eder.
-const okul=()=>+D.ayar.not?Math.exp(.00977*(89-D.ayar.not)):1;
+const notu=()=>+D.ayar.not||89;
 const bin=n=>n>=2e5?'200 binin arkası':`${Math.round(n/1e3)} bin`, aralik=o=>o.iyi>=2e5||o.kotu<o.iyi*1.03?bin(o.iyi):`${Math.round(o.iyi/1e3)}-${o.kotu>=2e5?'200+':Math.round(o.kotu/1e3)} bin`;
-const aytSaat=(g=bugun)=>{const u=durum();return Object.keys(u.done).filter(k=>u.done[k]<g&&k.split(':')[0] in AYT_PAY).reduce((t,k)=>t+(+k.split(':')[3]||75),0)/60};
-const siraAralik=z=>{const o=olasi(z,{tyt:ortalama(D.net,false,2)??47,ayt:ortalama(D.net,true,2),hiz:aytHizi(D.net,aytSaat),kalan:kalanDk(),yapilan:aytSaat()}),k=okul();return {iyi:o.iyi*k,orta:o.orta*k,kotu:o.kotu*k,kendi:o.kendi}};
+// AYT'ye gerçekten çalışılan saat: biten AYT işleri ve karma sorular. "Bitirdim" ile geçilenler sayılmaz.
+const aytSaat=(g=bugun)=>{const x=durum().done;return Object.keys(x).reduce((t,k)=>{if(!(x[k]<g)||x[k].endsWith('t'))return t;const [s,,,dk]=k.split(':');return t+(IS[k]?aytIs(IS[k])&&IS[k].dk||0:s in AYT_BAS?+dk||75:0)},0)/60};
+const siraAralik=z=>olasi(z,{tyt:ortalama(D.net,false,2)??47,ayt:ortalama(D.net,true,2),hiz:aytHizi(D.net,aytSaat),plan:tempo(P,1,0,D.ayar).tyt,yapilan:aytSaat(),not:notu()});
 // Hedef sıra aralığın en iyi beşte birinde kalıyorsa "sınırda", daha içerideyse "mümkün".
-const yargi=o=>o.iyi>HEDEF_SIRA*1.05?[0,'Marmara İngilizce bu tempoyla yetişmez.']:Math.log(HEDEF_SIRA/o.iyi)>=.25*Math.log(o.kotu/o.iyi)?[2,'Marmara İngilizce mümkün, garanti değil.']:[1,'Marmara İngilizce ancak her şey iyi giderse.'];
+const yargi=o=>o.iyi>HEDEF_SIRA*1.05?[0,'Marmara İngilizce bu tempoyla uzak.']:Math.log(HEDEF_SIRA/o.iyi)>=.25*Math.log(o.kotu/o.iyi)?[2,'Marmara İngilizce mümkün, garanti değil.']:[1,'Marmara İngilizce ancak her şey iyi giderse.'];
 function tahmin(oran,ek=0){
-  const z=tempo(P,oran,ek,D.ayar),kalan=kalanDk(),eksik=kalan-z.tyt>1?Math.ceil((kalan-z.tyt)/60):0,ayt=Math.round(z.ayt/60+aytSaat()),o=siraAralik(z);
-  return {o,s:`${eksik>0?`TYT konularının ${eksik} saati sınava yetişmez`:`TYT konuları ${kalan?tarih(z.bitis)+' günü biter':'bitti'}`}, AYT'ye ${ayt} saat. Kaba tahmin: <b>${aralik(o)}</b>.`,y:yargi(o)};
+  const z=tempo(P,oran,ek,D.ayar),o=siraAralik(z);
+  return {o,s:`Kalan sürede TYT'ye ${Math.round(z.tyt/60)}, AYT'ye ${Math.round(z.ayt/60)} saat. Kaba tahmin: <b>${aralik(o)}</b>.`,y:yargi(o)};
 }
 const tahminYazi=t=>`<p>${t.s}</p><p class="yorum y${t.y[0]}">${t.y[1]}</p>`;
 function rankEkran(){
@@ -86,19 +87,15 @@ function rankEkran(){
   <section class="k"><h2>Puan nasıl gelir</h2><p>1 dakikalık iş 1 puan. Kapıdan çıkmak 10, kütüphaneye varmak 10. "Bu konuyu bitirdim" ile geçtiğin eski konular puan vermez.</p><p>Normal bir haftada bir günü tamamen kaçırsan da Zümrüt Kalkan mümkün. Şimşek ve Süpernova için listeyi bitirip Bugün ekranındaki "Bir görev daha" düğmesini kullan.</p><div class="alt"><button class="b a" data-alt="hedef">Sıra tahmini nasıl çıkıyor?</button></div></section>`;
 }
 
-/* AYT kapısı: zincir bitince ya da aralığın son günü açılır; başarım ekranı 'b:ayt' kaydıyla bir kez çıkar. */
-const aytDurum=()=>{const kalan=AYT_ZINCIR.filter(u=>HEPSI.some(i=>i.u===u&&!bittiMi(i.id)));return {kalan,n:AYT_ZINCIR.length-kalan.length,acik:!kalan.length||bugun>=AYT_ARALIK[1]}};
-const kapiGunu=()=>P.find(g=>g.kapi)?.d;
-// Programdaki ilk bitmemiş matematik işi ve günü
-const matIlk=()=>{for(const g of P)for(const b of g.b)if(['mat','prob','amat'].includes(b.s)&&b.isler.some(i=>!bittiMi(i.id))){const f=gunFarki(bugun,g.d);return {gun:f<1?'Bugün':f<2?'Yarın':f<7?GUN[haftaGunu(g.d)]:tarih(g.d),ad:b.s==='amat'?'AYT matematik':ad(b)}}return {gun:'Sırada',ad:'denemeler'}};
+/* AYT kapısı: üslü, köklü ve çarpanlar bitince ya da son günü gelince AYT matematik açılır; öbür AYT dersleri kendi gününde. 'b:ayt' ekranı bir kez çıkarır. */
+const aytDurum=()=>{const kalan=AYT_TEMEL.filter(u=>HEPSI.some(i=>i.u===u&&!bittiMi(i.id)));return {kalan,n:AYT_TEMEL.length-kalan.length,acik:bugun>=(kalan.length?AYT_SON:AYT_BAS.amat)}};
+const ilkGun=s=>P.find(g=>g.b.some(b=>b.s===s))?.d, kapiGunu=()=>aytDurum().acik?null:ilkGun('amat');
 function aytEkran(){
-  const d=aytDurum(),k=kapiGunu(),mi=matIlk(),temel=d.kalan.some(u=>AYT_TEMEL.includes(u)),satir=(a,b)=>`<div class="satir"><span>${a}</span><b>${b}</b></div>`,bag=(v,a)=>`<a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">${a}</a>`;
-  const ilk=s=>{const g=P.find(g=>g.b.some(b=>b.s===s));return g?tarih(g.d):'Yer kalmıyor'},tempoSatir=i=>{const z=tempo(P,RANK[i][1],RANK[i][2],D.ayar).kapi,ac=z&&gunEkle(z,1);return satir(rankAd(i),ac&&ac<=AYT_ARALIK[1]?tarih(ac):`${tarih(AYT_ARALIK[1])}, eksik konuyla`)};
-  return geri('AYT kapısı',d.acik?'Açık. Önce ortak konular, sonra matematik TYT ile AYT arasında bölünür.':`${d.n}/${AYT_ZINCIR.length} konu bitti. Kapı açılınca ekranda haber veririm.`)+`<canvas id="kapi" class="kapi" width="180" height="120" role="img" aria-label="${d.acik?'Açık':'Kilitli'} AYT kapısı, ${d.n} lamba yanıyor"></canvas>
-  ${d.acik?`<section class="k"><h2>Sıradaki matematik işin</h2><p>${mi.gun}: ${es(mi.ad)}. ${temel?'Önce fonksiyonlara kadar temel, sonra AYT. Eksik problemler yanında bitiyor.':d.kalan.length?'Eksik problemler AYT\'nin yanında bitiyor.':'Permütasyon, olasılık, veri ve mantık AYT\'nin yanında bitiyor.'}</p></section>`:`<section class="k"><h2>Geçiş aralığın</h2><p class="aralik">${tarih(AYT_ARALIK[0])} - ${tarih(AYT_ARALIK[1])}</p><p>Konular bitince açılır, ${tarih(AYT_ARALIK[1])} günü eksik olsa da açılır. Listeyi bitirirsen <b>${tarih(k)}</b>.</p><h3 style="margin-top:12px">Her hafta bu rankı yaparsan</h3>${[ENUST,ENUST-2,4,3].map(tempoSatir).join('')}</section>`}
-  <section class="k"><h2>Kapıyı açan ${AYT_ZINCIR.length} konu</h2><div class="lamba">${AYT_ZINCIR.map(u=>{const ok=!d.kalan.includes(u);return `<span role="img" aria-label="${es(BIRIM[u].n)}, ${ok?'bitti':'bitmedi'}">${kutucuk(ok)}<i>${es(BIRIM[u].n)}</i></span>`}).join('')}</div></section>
-  <section class="k"><h2>Hangi AYT dersi ne zaman</h2>${satir('Matematik',d.acik?'Açık':tarih(k))}${['afiz','akim','abiy'].map(s=>satir(DERS[s].slice(4,5).toUpperCase()+DERS[s].slice(5),ilk(s))).join('')}<p class="soluk">Fen dersleri kendi TYT konuları bitince açılır. Tarihler listeyi bitirdiğin hesap.</p></section>
-  <section class="k" style="display:grid;gap:10px"><h2>Neden bu aralık?</h2><p>${bag('4yoWKc_1L9I','Eyüp B.')}: matematikte 30 soruda 20'nin altındaysan problemleri atlama, fonksiyonu da bitir, sonra geç. Permütasyon ve olasılık ocak-şubata kalabilir.</p><p>${bag('V5TThb0sxYw','Tunç Kurt')}: şubata, marta kadar yalnız TYT çalışmak doğru değil.</p><p>${bag('6Poeb7alLNw','Altuğ Güneş')}: önce TYT fizik, sonra 12 ve 11. sınıf.</p><p>${bag('KotX0SUyLVs','Ferrum')}: AYT kimya 4 ay sürer.</p><p>15 Şubat benim kararım. 20 Haziran'dan dört ay geri gidince 20 Şubat çıkıyor, beş gün de pay bıraktım.</p><p>Çoğu kaynak kasım-aralık diyor. Sen geç başladığın için aralığın geç; kapıyı temelsiz açmak bunu kapatmaz.</p></section>`;
+  const d=aytDurum(),satir=(a,b)=>`<div class="satir"><span>${a}</span><b>${b}</b></div>`,bag=(v,a)=>`<a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">${a}</a>`,kitap={amat:'345 AYT ve 3D video defteri',afiz:'Bilgi Sarmal AYT Fizik',akim:'Orbital AYT Kimya',abiy:'Biyotik AYT Biyoloji'};
+  return geri('AYT kapısı',d.acik?'Açık. TYT ile AYT artık yan yana gidiyor.':`${d.n}/${AYT_TEMEL.length} konu bitti. Kapı açılınca ekranda haber veririm.`)+`<canvas id="kapi" class="kapi" width="180" height="120" role="img" aria-label="${d.acik?'Açık':'Kilitli'} AYT kapısı, ${d.n} lamba yanıyor"></canvas>
+  <section class="k"><h2>Hangi AYT dersi ne zaman</h2>${['abiy','akim','afiz','amat'].map(s=>satir(`${DERS[s]}<small>${HOCA[s]} · Kitap: ${kitap[s]}</small>`,s==='amat'?d.acik?'Açık':tarih(ilkGun('amat')||AYT_SON):bugun>=AYT_BAS[s]?'Açık':tarih(AYT_BAS[s]))).join('')}<p class="soluk">Kitabı o güne kadar al.</p></section>
+  <section class="k"><h2>Matematiği açan ${AYT_TEMEL.length} konu</h2><div class="lamba">${AYT_TEMEL.map(u=>{const ok=!d.kalan.includes(u);return `<span role="img" aria-label="${es(BIRIM[u].n)}, ${ok?'bitti':'bitmedi'}">${kutucuk(ok)}<i>${es(BIRIM[u].n)}</i></span>`}).join('')}</div><p>Bitmese de ${tarih(AYT_SON)} günü açılır. Önce polinom ve ikinci derece denklem gelir. Parabol, TYT fonksiyon bitince başlar.</p></section>
+  <section class="k" style="display:grid;gap:10px"><h2>Neden TYT bitmeden?</h2><p>${bag('V5TThb0sxYw','Tunç Kurt')}: şubata, marta kadar yalnız TYT çalışmak doğru değil.</p><p>${bag('KotX0SUyLVs','Ferrum')}: AYT kimya 4 ay sürer.</p><p>${bag('4yoWKc_1L9I','Eyüp B.')} fonksiyonu bitirmeden geçme diyor. Biz polinomu bekletmiyoruz, çünkü TYT ile ortak. Tarihler Codex ile ortak kararımız.</p></section>`;
 }
 let bz;
 function basarimCiz(){
@@ -106,14 +103,14 @@ function basarimCiz(){
   if(goster===!k.hidden&&(!goster||k.dataset.n===String(d.n)))return;
   k.dataset.n=d.n;
   clearInterval(bz);k.hidden=!goster;$('#nav').inert=ekran.inert=goster||!!O;if(!goster)return;
-  const m=(i,t)=>`<div class="madde">${simge(i,'#ffc93c')}<p>${t}</p></div>`,mi=matIlk(),temel=d.kalan.some(u=>AYT_TEMEL.includes(u)),tam=!d.kalan.length;
-  k.innerHTML=`<div><p class="etiket">${tam?'Başarım açıldı':'Geçiş günü geldi'}</p><h2 id="basarimad">AYT'ye geçebilirsin</h2></div><canvas width="180" height="120" role="img" aria-label="Açılan AYT kapısı"></canvas>
-  ${m('bayrak',tam?`Fonksiyonlara kadar ${AYT_ZINCIR.length} konuyu bitirdin. Temelin hazır.`:`${d.kalan.length} konu eksik. Daha fazla beklemek AYT'nin süresinden yer, eksikleri yanında bitir.`)}${m('amat',tam?`${mi.gun} ilk iş: ${es(mi.ad)}. Ortak konular bitince matematiğin yarısı AYT'nin.`:temel?`Sıra değişti. ${mi.gun}: ${es(mi.ad)}. Temel ve fonksiyon bitince AYT başlıyor.`:`${mi.gun}: ${es(mi.ad)}. Ortak konular bitince matematiğin yarısı AYT'nin.`)}${m('tur','TYT bitmedi. Paragraf, deneme ve kalan konular sürüyor.')}
+  const m=(i,t)=>`<div class="madde">${simge(i,'#ffc93c')}<p>${t}</p></div>`,tam=!d.kalan.length;
+  k.innerHTML=`<div><p class="etiket">${tam?'Başarım açıldı':'Geçiş günü geldi'}</p><h2 id="basarimad">AYT matematik açıldı</h2></div><canvas width="180" height="120" role="img" aria-label="Açılan AYT kapısı"></canvas>
+  ${m('bayrak',tam?'Üslü, köklü ve çarpanları bitirdin. Temelin hazır.':`${d.kalan.length} temel konu eksik. Daha fazla beklemek AYT'nin süresinden yer, eksikleri yanında bitir.`)}${m('amat','İlk konu polinomlar, ardından ikinci derece denklemler.')}${m('tur','TYT bitmedi. Denemeler ve kalan konular sürüyor.')}
   <div class="sira"><button class="b" data-ayt="1">AYT'ye geçiyorum</button></div>`;
-  let f=0;const c=k.querySelector('canvas').getContext('2d'),kare=()=>{f++;kapiCiz(c,az.matches?0:f,{oran:az.matches?1:Math.max(0,Math.min(1,(f-8)/14)),n:d.n,top:AYT_ZINCIR.length});if(f===8)titre([40,60,40,60,120])};
+  let f=0;const c=k.querySelector('canvas').getContext('2d'),kare=()=>{f++;kapiCiz(c,az.matches?0:f,{oran:az.matches?1:Math.max(0,Math.min(1,(f-8)/14)),n:d.n,top:AYT_TEMEL.length});if(f===8)titre([40,60,40,60,120])};
   kare();if(!az.matches)bz=setInterval(kare,110);k.querySelector('button').focus({preventScroll:true});k.scrollTop=0;
 }
-const kapim=()=>{const p=$('#kapi');if(!p)return;const d=aytDurum();kapiCiz(p.getContext('2d'),az.matches?0:kare,{oran:d.acik?1:0,n:d.n,top:AYT_ZINCIR.length})};
+const kapim=()=>{const p=$('#kapi');if(!p)return;const d=aytDurum();kapiCiz(p.getContext('2d'),az.matches?0:kare,{oran:d.acik?1:0,n:d.n,top:AYT_TEMEL.length})};
 
 /* Kütüphane: hiç ses yok. Android titrer, iPhone web sayfasına titreşim vermez; orada ekran yanıp söner. */
 const titre=p=>{try{navigator.vibrate?.(p)}catch{}};
@@ -130,24 +127,36 @@ const gecen=id=>{const z=D.olcum[`z:${bugun}:${id}`];return z?(z[0]+z[1])/6e4:0}
 const tamam=i=>bittiMi(i.id)||!!i.yarim&&(!!D.olcum[`p:${bugun}:${i.id}`]||gecen(i.id)>=i.dk-1);
 const ad=b=>b.rutin?RUTIN[b.rutin][0]:b.u?BIRIM[b.u].n:DERS[b.s];
 
+/* Ön test: konunun ilk soru işi. Videosundan biri izlenmiş konuda sorulmaz. olcum['o:konu']=[gün, 0-2]; 1 ve 2'de videolar puansız ('t') geçilir. */
+const ON_NOT=[[0,'0-6'],[1,'7'],[2,'8-10']], onSec=u=>D.olcum['o:'+u.id]?.[1];
+const onMu=i=>{const u=BIRIM[i.u];return !!u&&i.t==='soru'&&i.no===1&&!i.ek&&onTest(u)&&(onSec(u)!=null||!videolar(u).some(bittiMi))}, videolar=u=>HEPSI.filter(i=>i.u===u.id&&i.t==='video').map(i=>i.id);
+function onYaz(u,n){
+  const eski=D.olcum['o:'+u.id]?.[0]+'t',vid=videolar(u),tk=Object.keys(D.done).find(k=>D.done[k]&&k.startsWith(`r:${bugun}:tekrar:`));
+  if(n)koy('olcum','s:'+bugun,{sira:P[0].sira,is:P[0].b.flatMap(b=>b.isler).filter(i=>i.u&&!i.yarim&&!vid.includes(i.id)).map(i=>i.id)});
+  for(const v of vid)if(n&&!bittiMi(v))koy('done',v,bugun+'t');else if(!n&&D.done[v]===eski)koy('done',v,'');
+  koy('olcum','o:'+u.id,n==null?null:[bugun,n]);
+  if(!n&&!UNITS.some(x=>D.olcum['o:'+x.id]?.[0]===bugun&&D.olcum['o:'+x.id][1]))koy('olcum','s:'+bugun,null);
+  // Tekrar önceden tiklendiyse süresi yeni güne uydurulur, günün toplamı değişmez.
+  if(tk){koy('done',tk,'');const y=plan(UNITS,durum(),bugun,bugun)[0].b.flatMap(b=>b.isler).find(i=>i.ad==='tekrar')?.id||tk;koy('done',y,bugun);koy('olcum','t:'+y,D.olcum['t:'+tk])}
+}
 function isSatir(i){
   const u=BIRIM[i.u],ok=bittiMi(i.id);let a,k,l='';
   const pay=i.yarim?`Bugün ${i.dk} dk, tamamı ${i.tam} dk`:i.tam>i.dk?`Kalan ${i.dk} dk`:`${i.dk} dk`;
   if(i.t==='video'){a=es(i.ad||u.n);k=`Video${i.par>1?`, ${i.bas}. dakikadan ${i.son}. dakikaya`:''} · uzunluğu ${i.ham} dk · ${pay}`;l=`<a href="https://www.youtube.com/watch?v=${encodeURIComponent(i.vid)}${i.bas?`&t=${i.bas*60}s`:''}" target="_blank" rel="noopener" aria-label="${a} videosunu aç">İzle</a>`}
-  else if(i.t==='soru'){a=es(u.b);k=i.ek?`Oturmamıştı, 20 soru daha çöz · ${pay}`:`Soru çöz ${i.no}/${i.kac} · ${pay}`}
-  else if(i.t==='yer'){a=i.s==='sos'?'Sosyal çalış':'AYT konusuna ayrıldı';k=`${i.dk} dk · kaynağını yazınca içi dolacak`}
+  else if(i.t==='soru'){a=es(u.b);k=i.ek?`Oturmamıştı, 20 soru daha çöz · ${pay}`:onMu(i)?`Ön test: 10 soru, kontrolüyle ${pay}`:`Soru çöz ${i.no}/${i.kac} · ${pay}`}
+  else if(i.t==='yer'){a='Karma soru';k=`${i.dk} dk · biten konulardan karışık çöz, süre tut`}
   else{a=RUTIN[i.ad][0];k=RUTIN[i.ad][1];
     const tk=i.ad.startsWith('tekrar')&&tekrarSay(i.dk);
     if(tk||i.ad==='yanlis'){const yap=ok&&D.olcum['t:'+i.id],t=yap?yap.split(' ').map(x=>BIRIM[x]).filter(Boolean):tk?tekrarlar(UNITS,durum().done,bugun,D.olcum,tk):[],r=recete(D.net,D.analiz).geri,n=Math.min(kasaPay(),kasaBekleyen(D.net,D.analiz,bugun).length);k=[t.length&&'Bugün geri gelenler: '+t.map(x=>x.n).join(', ')+'. Her birinden 3 soru',r.length&&'Denemede iki kez kaçan: '+r.slice(0,2).map(konuAd).join(', '),n&&`Kasadan ${n} soru`].filter(Boolean).join('. ')||(tk?`Yanlış defterinden ${Math.round(i.dk/2.5)} soru, kapatıp yeniden çöz.`:k)+` · ${i.dk} dk`;if(n)l='<button class="ac" data-kasa="1" aria-label="Soru kasasını aç">Kasa</button>'}
     if(i.ad==='defter'){const t=defterler(),c=cozler(),n=t.filter(([,x])=>x.eski?.g===bugun).length+c.filter(([,x])=>x.coz===bugun).length,m=t.length+c.length;k=`${n?`${n}/${m} cevaplandı`:`${m} soru`} · ${i.dk} dk`;l='<button class="ac" data-defter="1" aria-label="Soru defterini aç">Aç</button>'}
     if(i.ad==='analiz')l='<button class="ac" data-analiz="1" aria-label="Deneme analizini aç">Aç</button>';k=es(k)}
-  return `<div class="is ${ok?'ok':''}"><button class="tik" data-tik="${i.id}" role="checkbox" aria-checked="${ok}" aria-label="${u?es(u.n)+', ':''}${a}, ${k}">${kutucuk(ok)}</button><div class="ad">${a}<small>${k}</small></div>${l}</div>${i.yarim&&!ok?`<div class="alt"><button class="b a" data-pay="${i.id}|${i.dk}" ${tamam(i)?'disabled':''}>${tamam(i)?'Bugünkü payı tamam':'Bugünkü payını yaptım'}</button></div>`:''}`;
+  return `<div class="is ${ok?'ok':''}"><button class="tik" data-tik="${i.id}" role="checkbox" aria-checked="${ok}" aria-label="${u?es(u.n)+', ':''}${a}, ${k}">${kutucuk(ok)}</button><div class="ad">${a}<small>${k}</small></div>${l}</div>${i.yarim&&!ok?`<div class="alt"><button class="b a" data-pay="${i.id}|${i.dk}" ${tamam(i)?'disabled':''}>${tamam(i)?'Bugünkü payı tamam':'Bugünkü payını yaptım'}</button></div>`:''}${onMu(i)?`<div class="ontest"><p>10 soruda kaç doğru?</p><div class="dortlu uclu notlar">${ON_NOT.map(([n,a])=>`<button class="b ${onSec(u)===n?'on':'a'}" aria-pressed="${onSec(u)===n}" data-on="${i.id}|${n}">${a}</button>`).join('')}</div><small>${['Videoların hepsini izle.','Videolar düşer. Yanlış yaptığın kısmı Dersler ekranından aç.','Videolar düşer, doğrudan soruya geç.'][onSec(u)]||'7 ve üstü videoları listeden düşürür.'}</small></div>`:''}`;
 }
 function gorevKart(b,n){
   const tam=b.isler.every(tamam),u=BIRIM[b.u];
   return `<section class="k gorev ${tam?'bitti':''}" style="--c:var(--${b.s})"><div class="bas">${simge(tam?'bayrak':b.s,'#fff')}<h2><small>${DERS[b.s]}${b.ek?' · ek':''}</small>${es(ad(b))}</h2><i>${saat(b.dk)}</i></div>
   ${u?.h?`<p class="not">${es(u.h)}</p>`:''}${b.isler.map(isSatir).join('')}
-  ${b.rutin==='probolc'?`<div style="padding:8px 12px 0"><p>Takıldıysan sebebi neydi?</p><div class="ikili">${[[1,'İşlem ve denklem tamam'],[0,'İşlemde ya da denklemde takıldım']].map(([n,a])=>`<button class="b ${D.olcum['k:prob']===n?'on':'a'}" aria-pressed="${D.olcum['k:prob']===n}" data-prob="${n}|${b.isler[0].id}">${a}</button>`).join('')}</div></div>`:''}${(y=>tam&&!y?'':`<div class="alt">${tam?'':`<button class="b a" data-odak="${n}">Buradan başla</button>`}${y?`<button class="b a" data-yaz="${b.u||'AYT matematik'}">Yapamadığımı yaz</button>`:''}</div>`)(DEFTER_DERS.includes(b.s))}</section>`;
+  ${(y=>tam&&!y?'':`<div class="alt">${tam?'':`<button class="b a" data-odak="${n}">Buradan başla</button>`}${y?`<button class="b a" data-yaz="${b.u||b.s}">Yapamadığımı yaz</button>`:''}</div>`)(DEFTER_DERS.includes(b.s))}</section>`;
 }
 const haftaKapi=()=>[0,1,2,3,4,5,6].map(i=>gunEkle(haftaBasi(bugun),i)).map(g=>[g,bittiMi(`y:${g}:kapi`)]);
 const YOL=['kapi','kutup'], yolId=k=>`y:${bugun}:${k}`;
@@ -167,9 +176,9 @@ const molaYazi=g=>{const l=D.olcum['m:'+g]||[],p=l.reduce((t,x)=>t+x[0],0),r=l.r
 const saatYaz=dk=>`${String(Math.floor(dk/60)%24).padStart(2,'0')}.${String(dk%60).padStart(2,'0')}`;
 // Günün blokları: saatler plan, tikler bölümde çalışılan dakikadan.
 function blokKart(g){
-  const l=bloklar(g);if(!l.length)return '';const [s,d]=(D.ayar.bas||'12:00').split(':');let t=+s*60+ +d;const harc={},[dk,n]=seviye(bugun,ayar()),kal=siraIs();
+  const l=bloklar(g);if(!l.length)return '';const [s,d]=baslama(bugun,g.tur,D.ayar.bas).split(':');let t=+s*60+ +d;const harc={},[dk,n]=seviye(bugun,ayar()),kal=siraIs();
   for(const b of g.b)for(const i of b.isler)harc[b.k]=(harc[b.k]||0)+(tamam(i)?i.dk:Math.min(i.dk,gecen(i.id)));
-  const sat=l.map((b,j)=>{const ok=(harc[b.k]||0)>=b.dk-2;harc[b.k]=(harc[b.k]||0)-b.dk;const r=`<li class="${ok?'d':''}" style="--c:var(--${b.s})"><b>${saatYaz(t)}</b>${simge(ok?'ok':b.s,'#fff')}<span>${DERS[b.s]}${b.sinav?', bölünmez':''}</span><i>${b.dk} dk</i></li>${b.mola?`<li class="ml"><b>${saatYaz(t+b.dk)}</b><span>${b.mola>=30?'Yemek ve mola':'Mola'}</span><i>${b.mola} dk</i></li>`:''}`;t+=b.dk+b.mola;return r}).join('');
+  const sat=l.map((b,j)=>{const ok=(harc[b.k]||0)>=b.dk-2;harc[b.k]=(harc[b.k]||0)-b.dk;const r=`<li class="${ok?'d':''}" style="--c:var(--${b.s})"><b>${saatYaz(t)}</b>${simge(ok?'ok':b.s,'#fff')}<span>${DERS[b.s]}${b.sinav?', bölünmez':''}</span><i>${b.dk} dk</i></li>${b.mola?`<li class="ml"><b>${saatYaz(t+b.dk)}</b><span>${b.mola>=20?'Yemek ve mola':'Mola'}</span><i>${b.mola} dk</i></li>`:''}`;t+=b.dk+b.mola;return r}).join('');
   return `<section class="k"><h2>Günün blokları</h2><p>${l.length} blok, ${saat(g.dk)}. ${saatYaz(t)} gibi biter.</p>${kal?`<div class="sira" style="margin:10px 0"><button class="b" data-basla="1">${sayacDk(bugun)?'Sıradaki bloğu başlat':'İlk bloğu başlat'}</button></div>`:''}<details id="bloklar"><summary><span>Saat saat gör</span><span class="orn">${l.length}</span></summary><ol class="bloklar">${sat}</ol></details><p class="soluk">${dk>=DK_TAVAN?'En yüksek süredesin, artık artmaz.':`Ders günün ${saat(dk)}. Zümrüt ya da üstü ${2-n} hafta daha, sonra bir blok eklenir.`}</p></section>`;
 }
 function bugunEkran(){
@@ -181,7 +190,7 @@ function bugunEkran(){
   let h=`<div class="ust"><h1>${bas}</h1><p>${soz}</p>${tumu.length?cubuk(bt/tumu.length,14)+`<p>${bt}/${tumu.length} tik · ${saat(g.dk)}${sayacDk(bugun)?` · sayaçta ${saat(sayacDk(bugun))}`:''}${molaYazi(bugun)}</p>`:''}</div>`+rankSerit();
   if(tumu.length&&bt===tumu.length){const y=P[1],i=y?.b[0];h+=`<section class="k"><h2>Gün bitti</h2><p>${i?`Yarın ilk iş: ${es(ad(i))}, ${saat(i.dk)}.`:'Yarın görev yok, dinlen.'}</p></section>`}
   if(haftaGunu(bugun)===0&&(!D.ayar.yedek||gunFarki(D.ayar.yedek,bugun)>=7))h+=`<section class="k"><h2>Yedek al</h2><p>Kaydın yalnız bu cihazda. Haftada bir kopyala.</p><div class="alt"><button class="b a" data-alt="ayar">Yedeğe git</button></div></section>`;
-  if(['ders','deneme','acikhazirlik'].includes(g.tur)&&haftaGunu(bugun)!==1&&bosGun()>1&&!k&&!D.kisa[bugun])h+=`<section class="k"><h2>Tekrar hoş geldin</h2><p>${bosGun()} gün boş geçti. Borç yok, liste kendini yeniden kurdu. Bugün kısa günle dön: bir matematik, bir paragraf.</p><div class="alt"><button class="b" data-kisa="1">Kısa günle dön</button></div></section>`;
+  if(['ders','acikhazirlik'].includes(g.tur)&&bosGun()>1&&!k&&!D.kisa[bugun])h+=`<section class="k"><h2>Tekrar hoş geldin</h2><p>${bosGun()} gün boş geçti. Borç yok, liste kendini yeniden kurdu. Bugün kısa günle dön: bir matematik bloğu, biraz tekrar.</p><div class="alt"><button class="b" data-kisa="1">Kısa günle dön</button></div></section>`;
   if(dersli)h+=`<section class="k gorev" style="--c:var(--yesil)"><div class="bas">${simge('ev','#fff')}<h2><small>İlk görev</small>Yola çık</h2></div>
    <div class="is ${k?'ok':''}"><button class="tik" data-tik="${yolId('kapi')}" role="checkbox" aria-checked="${k}" aria-label="Kapıdan çıktım">${kutucuk(k)}</button><div class="ad">Kapıdan çıktım<small ${D.ayar.cikis&&!k?'id="cikis"':''}>Ders düşünme. Sadece ayakkabı ve çanta.</small></div></div>
    <div class="is ${v?'ok':''}"><button class="tik" data-tik="${yolId('kutup')}" role="checkbox" aria-checked="${v}" aria-label="Kütüphanedeyim">${kutucuk(v)}</button><div class="ad">Kütüphanedeyim<small>Oturunca telefon ters ve sessizde.</small></div></div>
@@ -194,7 +203,7 @@ function bugunEkran(){
   if(!['basla','tyt','ayt','bitti','tatil'].includes(g.tur)&&haftaGunu(bugun)!==1)h+=defterSerit();
   if(['ders','deneme','acikhazirlik','son'].includes(g.tur)&&gunFarki(bugun,TYT_GUN)>2){
     h+=`<div class="sira">${D.kisa[bugun]?'':'<button class="b" data-ek="1">Bir görev daha</button>'}${!['son','deneme'].includes(g.tur)&&haftaGunu(bugun)!==1?`<button class="b a" data-kisa="1">${D.kisa[bugun]?'Tam güne dön':'Bugün zor geçiyor'}</button>`:''}${D.ek[bugun]&&!D.kisa[bugun]?'<button class="b a" data-ek="-1">Ek görevi çıkar</button>':''}</div>`;
-    if(D.kisa[bugun])h+='<p class="ust">Kısa gün: bir matematik, bir paragraf. Bu da sayılır, kalanı program kendisi dağıtır.</p>';
+    if(D.kisa[bugun])h+='<p class="ust">Kısa gün: bir matematik bloğu, biraz tekrar. Bu da sayılır, kalanı program kendisi dağıtır.</p>';
   }
   return h;
 }
@@ -203,12 +212,12 @@ function haftalar(){
 }
 function haftaEkran(){
   const H=haftalar(),z=ozet(P),kalan=kalanDk(),sigar=z.yeni>=kalan-1;
-  acikHafta??=H[0].pz;const kg=P[0].kapi?null:kapiGunu();
-  return `<div class="ust"><p>${kalan<1?'TYT konularının hepsi bitti. Artık AYT ve denemeler var.':sigar&&z.tyt?`Bu tempoyla konular <b>${tarih(z.tyt)}</b> günü biter. AYT'ye ${Math.round(z.ayt/60)} saat ayrılıyor.`:`Bu tempoyla ${Math.round((kalan-z.yeni)/60)} saatlik konu sınava yetişmiyor. Süren arttıkça ve ek görev aldıkça kapanır; sığmayan ilk konular en az soru getirenler.`}</p></div>
+  acikHafta??=H[0].pz;const kg=kapiGunu();
+  return `<div class="ust"><p>${kalan<1?'Konuların hepsi bitti. Artık denemeler ve karma sorular var.':sigar?'Bu tempoyla bütün konular sığıyor.':`Hiç video atlamazsan ${Math.round((kalan-z.yeni)/60)} saatlik konu sınava sığmıyor. Ön testte 7 ve üstü yaptıkça kapanır; dışarıda kalanlar her dersin sırasının sonundakiler.`}</p></div>
   <div class="yol">${H.map((h,i)=>{const konu=[...new Set(h.g.flatMap(g=>g.b.filter(b=>b.u).map(b=>BIRIM[b.u].n)))],son=i===H.length-1,ay=h.g.some(g=>g.tur==='acik'),kp=h.g.some(g=>g.d===kg),ayt=h.g.some(g=>g.b.some(b=>b.s[0]==='a'&&b.s!=='acik'));
     const oz=son?'TYT ve AYT':ay?'Açık öğretim sınavı'+(konu.length?', '+konu.slice(0,2).join(', '):''):konu.slice(0,3).join(', ')+(konu.length>3?` ve ${konu.length-3} konu daha`:'')||(ayt?'AYT ve denemeler':'Denemeler');
     const a=h.pz===acikHafta;
-    return `<button class="durak ${i?'':'simdi'}" data-hafta="${h.pz}" aria-expanded="${a}"><span class="iz" style="--x:${[22,34,22,8][i%4]}px">${dugum(son?'son':i?'':'simdi',son?'bayrak':ay?'acik':kp?'kilit':i?(l=>l[i%l.length]||'den')([...new Set(h.g.flatMap(g=>g.b).filter(b=>b.u).map(b=>b.s))]):'ev')}</span><span class="yazi"><b>${tarih(h.g[0].d)} - ${tarih(h.g.at(-1).d)}</b>${kp?`AYT kapısı ${tarih(kg)} günü açılır. `:''}${es(oz)}</span></button>${a?`<div class="gunler">${h.g.map(gunKart).join('')}</div>`:''}`}).join('')}</div>`;
+    return `<button class="durak ${i?'':'simdi'}" data-hafta="${h.pz}" aria-expanded="${a}"><span class="iz" style="--x:${[22,34,22,8][i%4]}px">${dugum(son?'son':i?'':'simdi',son?'bayrak':ay?'acik':kp?'kilit':i?(l=>l[i%l.length]||'den')([...new Set(h.g.flatMap(g=>g.b).filter(b=>b.u).map(b=>b.s))]):'ev')}</span><span class="yazi"><b>${tarih(h.g[0].d)} - ${tarih(h.g.at(-1).d)}</b>${kp?`AYT matematik ${tarih(kg)} günü açılır. `:''}${es(oz)}</span></button>${a?`<div class="gunler">${h.g.map(gunKart).join('')}</div>`:''}`}).join('')}</div>`;
 }
 const yolDurum=()=>duraklar(UNITS,durum().done,P,bugun,D.ayar,D.olcum);
 let gorunum='yol',yolKonum=null;try{yolKonum=JSON.parse(localStorage.getItem(KEY+'yol'))}catch{}
@@ -220,7 +229,7 @@ function haritaEkran(){
 function yolEkran(y){
   const n=y.l.length,H=yolBoy(n);
   return `<div class="patika" style="aspect-ratio:180/${H}"><canvas id="patika" width="180" height="${H}" aria-hidden="true"></canvas><b class="zirve">Marmara EE</b>
-  ${y.l.map((x,i)=>{const p=yolYer(i,n),sr=i===y.n;return `<button class="dur ${x.ok?'gecti':sr?'sirada':''} ${p.x<90?'':'ters'}" data-durak="${x.id}" style="top:${(p.y/H*100).toFixed(3)}%">${dugum(x.ok?'gecti':sr?'simdi':x.tur==='konu'?'':'son',x.tur==='kapi'?'kilit':x.tur==='sinav'?'bayrak':x.s)}<span><b>${es(x.ad)}</b><small>${x.ok?'Geçtin':(sr?'Sıradaki, ':'')+(x.d?tarih(x.d):'sığmıyor')}</small></span></button>`}).join('')}
+  ${y.l.map((x,i)=>{const p=yolYer(i,n),sr=i===y.n;return `<button class="dur ${x.ok?'gecti':sr?'sirada':''} ${p.x<90?'':'ters'}" data-durak="${x.id}" style="top:${(p.y/H*100).toFixed(3)}%">${dugum(x.ok?'gecti':sr?'simdi':x.tur==='konu'?'':'son',x.tur==='sinav'?'bayrak':x.s)}<span><b>${es(x.ad)}</b><small>${x.ok?'Geçtin':(sr?'Sıradaki, ':'')+(x.d?tarih(x.d):'sığmıyor')}</small></span></button>`}).join('')}
   <canvas id="yolcu" width="26" height="24" aria-hidden="true"></canvas></div>`;
 }
 // Karakter en son görüldüğü yerden bugünkü yerine yürür; çok uzaksa son birkaç durağı.
@@ -236,11 +245,12 @@ const patika=()=>{const k=$('#patika');if(!k)return;const y=yolDurum();yolCiz(k.
 const basa=()=>scrollTo(0,sekme==='deneme'&&(A.adim||alt==='kasa')||alt==='defter'?ekran.offsetTop:0);
 const banaGit=()=>$('#yolcu')?.scrollIntoView({block:'center'});
 const gunKart=g=>`<article class="k gun"><h3><span>${GUN[haftaGunu(g.d)]}, ${tarih(g.d)}</span><span>${g.dk?`${bloklar(g).length} blok, ${saat(g.dk)}`:''}</span></h3><ul>${g.b.length?g.b.map(b=>`<li style="--c:var(--${b.s})">${simge(b.s,'#fff')}<span>${b.u?DERS[b.s]+': ':''}${es(ad(b))}</span><span>${b.dk} dk</span></li>`).join(''):`<li>${simge(g.tur==='tatil'||g.tur==='dinlen'?'ay':'bayrak','#fff','style="--c:var(--yesil)"')}<span>${{basla:'Yarın başlıyoruz',tatil:'Dinlen',dinlen:'Dinlen, çantanı hazırla',acik:'Açık öğretim sınavı',tyt:'TYT',ayt:'AYT'}[g.tur]||''}</span></li>`}</ul></article>`;
+const DERSEK=['mat','prob','geo','fiz','kim','biy','tur','amat','afiz','akim','abiy'], yilda=(n,s)=>`<p>Son yıllarda ${s}'de ortalama ${String(n).replace('.',',')} soru.</p>`;
 function dersEkran(){
-  return `<div class="ust"><h1>Dersler</h1><p>Zaten bildiğin konuyu "Bitirdim" ile geç, program kısalır.</p></div>`+['mat','prob','geo','fiz','kim','biy','tur'].map(s=>{
+  return `<div class="ust"><h1>Dersler</h1><p>Zaten bildiğin konuyu "Bitirdim" ile geç, program kısalır.</p></div>`+DERSEK.map(s=>{
     const l=ISLER[s],b=l.filter(i=>bittiMi(i.id)).reduce((t,i)=>t+i.dk,0),t=l.reduce((a,i)=>a+i.dk,0);
-    return `<section class="k gorev" style="--c:var(--${s})"><div class="bas">${simge(s,'#fff')}<h2>${DERS[s]}<small>${HOCA[s]}</small></h2><i>%${Math.round(b/t*100)}</i></div><div style="padding:10px 12px">${cubuk(b/t,16,`var(--${s})`)}${s==='prob'?'<p>Bu hafta sayı problemleriyle başlıyor, konuların yanında ilerliyor. Oran orantı bitince payı artar.</p>':''}
-    ${UNITS.filter(u=>u.s===s).map(u=>{const x=l.filter(i=>i.u===u.id),n=x.filter(i=>bittiMi(i.id)).length,tam=n===x.length;return `<details id="k-${u.id}"><summary><span>${tam?'✓ ':''}${es(u.n)}</span><span class="orn">${n}/${x.length}</span></summary>${u.f!=null?`<p>Son 5 TYT'de yılda ortalama ${String(u.f).replace('.',',')} soru.</p>`:''}${u.h?`<p>${es(u.h)}</p>`:''}${SONA.includes(u.id)?'<p>Az soru getirdiği için en sona alındı.</p>':''}<p>Kitap: ${es(u.b)}</p>${x.map(isSatir).join('')}${u.x.length?`<p style="margin-top:8px">Takılırsan soru çözüm videoları:</p>${u.x.map(v=>`<div class="is" style="grid-template-columns:minmax(0,1fr) auto"><div class="ad">${es(v[2])}<small>${v[1]} dk</small></div><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}" target="_blank" rel="noopener" aria-label="${es(v[2])} videosunu aç">İzle</a></div>`).join('')}`:''}${tam?`<p style="margin-top:8px">Son 20 soruda kaç doğru?</p>${notDugme(u.id)}`:''}<div class="alt"><button class="b a" data-konu="${u.id}">${tam?'Tiklerini kaldır':'Bu konuyu bitirdim'}</button></div></details>`}).join('')}</div></section>`}).join('');
+    return `<section class="k gorev" style="--c:var(--${s})"><div class="bas">${simge(s,'#fff')}<h2>${DERS[s]}<small>${HOCA[s]}</small></h2><i>%${Math.round(b/t*100)}</i></div><div style="padding:10px 12px">${cubuk(b/t,16,`var(--${s})`)}${s==='prob'?'<p>Matematik konularının yanında, videolardaki sırayla ilerliyor.</p>':''}
+    ${UNITS.filter(u=>u.s===s).map(u=>{const x=l.filter(i=>i.u===u.id),n=x.filter(i=>bittiMi(i.id)).length,tam=n===x.length;return `<details id="k-${u.id}"><summary><span>${tam?'✓ ':''}${es(u.n)}</span><span class="orn">${n}/${x.length}</span></summary>${u.f!=null?yilda(u.f,'TYT'):''}${u.fa!=null?yilda(u.fa,'AYT'):''}${u.h?`<p>${es(u.h)}</p>`:''}${SONA.includes(u.id)?'<p>Az soru getirdiği için en sona alındı.</p>':''}<p>Kitap: ${es(u.b)}</p>${x.map(isSatir).join('')}${u.x.length?`<p style="margin-top:8px">Takılırsan soru çözüm videoları:</p>${u.x.map(v=>`<div class="is" style="grid-template-columns:minmax(0,1fr) auto"><div class="ad">${es(v[2])}<small>${v[1]} dk</small></div><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}" target="_blank" rel="noopener" aria-label="${es(v[2])} videosunu aç">İzle</a></div>`).join('')}`:''}${tam?`<p style="margin-top:8px">Son 20 soruda kaç doğru?</p>${notDugme(u.id)}`:''}<div class="alt"><button class="b a" data-konu="${u.id}">${tam?'Tiklerini kaldır':'Bu konuyu bitirdim'}</button></div></details>`}).join('')}</div></section>`}).join('');
 }
 /* Deneme: net + beş adımlı analiz + soru kasası. Test: [anahtar, ad, soru sayısı, renk] */
 const TESTLER={tyt:[['t','Türkçe',40,'--tur'],['m','Matematik',40,'--mat'],['s','Sosyal',20,'--sos'],['f','Fen',20,'--fiz']],ayt:[['m','Matematik',40,'--amat'],['f','Fizik',14,'--afiz'],['k','Kimya',13,'--akim'],['b','Biyoloji',13,'--abiy']]};
@@ -278,12 +288,12 @@ function analizEkran(){
   if(!n)return bas('Önce netini kaydet.')+`<div class="sira">${git(2,'Net gir')}</div>`;
   const l=sorular(k),tt=testler(k),q=tt.find(x=>x[0]===F.qt)||tt[0];
   if(A.adim===3){
-    const ek=(EK_KONU[aytMi(k)?'ayt':'tyt'][q[0]]||[]),ders=aytMi(k)?[]:{m:['mat','prob','geo'],t:['tur'],f:['fiz','kim','biy']}[q[0]]||[],b=UNITS.filter(u=>ders.includes(u.s)),bas_=u=>ISLER[u.s].some(i=>i.u===u.id&&bittiMi(i.id)),op=u=>`<option value="${u.id}" ${F.qu===u.id?'selected':''}>${es(u.n)}</option>`,g=(a,x)=>x.length?`<optgroup label="${a}">${x.map(op).join('')}</optgroup>`:'';
+    const ek=(EK_KONU[aytMi(k)?'ayt':'tyt'][q[0]]||[]),ders=(aytMi(k)?{m:['amat','geo','mat'],f:['afiz','fiz'],k:['akim','kim'],b:['abiy','biy']}:{m:['mat','prob','geo'],t:['tur'],f:['fiz','kim','biy']})[q[0]]||[],b=ders.flatMap(s=>UNITS.filter(u=>u.s===s)).concat(!aytMi(k)&&q[0]==='m'?UNITS.filter(u=>u.s==='amat'&&u.f!=null):[]),bas_=u=>ISLER[u.s].some(i=>i.u===u.id&&bittiMi(i.id)),op=u=>`<option value="${u.id}" ${F.qu===u.id?'selected':''}>${es(u.n)}</option>`,g=(a,x)=>x.length?`<optgroup label="${a}">${x.map(op).join('')}</optgroup>`:'';
     return bas(`${kacan(k)} soru kaçmış, ${l.length} tanesini yazdın. Çalıştığın konulardan en fazla 8 soru yaz.`)+`<section class="k" style="display:grid;gap:12px"><div class="dortlu">${tt.map(([x,a])=>`<button class="b ${x===q[0]?'on':'a'}" aria-pressed="${x===q[0]}" data-qt="${x}">${a}</button>`).join('')}</div>
     <div class="ikili dar">${alan('Soru no','qno','inputmode="numeric" maxlength="2"')}<label for="f-qu">Konu<select id="f-qu" data-f="qu"><option value="">Seç</option>${ek.map(x=>`<option ${F.qu===x?'selected':''}>${es(x)}</option>`).join('')}${g('Çalıştığın konular',b.filter(bas_))}${g('Henüz çalışmadığın',b.filter(u=>!bas_(u)))}</select></label></div>
     <div class="ikili">${[[1,'Yanlış'],[0,'Boş']].map(([x,a])=>`<button class="b ${(F.qy??1)===x?'on':'a'}" aria-pressed="${(F.qy??1)===x}" data-qy="${x}">${a}</button>`).join('')}</div><p id="nethata" role="alert"></p>
     <h3>Neden kaçtı? Dokununca kaydedilir.</h3>${Object.entries(SEBEP).map(([x,[a,b]])=>`<button class="b sebep" data-sebep="${x}">${a}<small>${b}</small></button>`).join('')}</section>
-    ${l.length>=8?'<p class="ust"><span>8 soru yeter. Bunları bir sonraki ders gününün ilk işi olarak yeniden çözeceksin.</span></p>':''}${l.length?`<section class="k"><h2>Yazdıkların</h2>${l.reverse().map(([id,x])=>`<div class="is iki"><div class="ad">${tt.find(t=>t[0]===x.t)?.[1]} ${x.no}: ${es(konuAd(x.u))}<small>${x.y?'Yanlış':'Boş'}, ${SEBEP[x.r][0].toLocaleLowerCase('tr')}</small></div><button class="ac" data-qsil="${id}" aria-label="${x.no}. soruyu sil">Sil</button></div>`).join('')}</section>`:''}<div class="sira">${git(4,'Reçeteyi göster')}</div>`}
+    ${l.length>=8?'<p class="ust"><span>8 soru yeter. Bunları bir sonraki ders gününün son bloğunda yeniden çözeceksin.</span></p>':''}${l.length?`<section class="k"><h2>Yazdıkların</h2>${l.reverse().map(([id,x])=>`<div class="is iki"><div class="ad">${tt.find(t=>t[0]===x.t)?.[1]} ${x.no}: ${es(konuAd(x.u))}<small>${x.y?'Yanlış':'Boş'}, ${SEBEP[x.r][0].toLocaleLowerCase('tr')}</small></div><button class="ac" data-qsil="${id}" aria-label="${x.no}. soruyu sil">Sil</button></div>`).join('')}</section>`:''}<div class="sira">${git(4,'Reçeteyi göster')}</div>`}
   const gorev=k===gunDeneme()&&P[0].b.flatMap(b=>b.isler).find(i=>i.ad==='analiz'&&!bittiMi(i.id));
   return bas(`${es(denemeAd(k))}: ${of(topNet(k,n))} net.`)+(receteKart(recete({[k]:n},D.analiz),'Bu denemede','Uzun çubuk, en çok net kaptırdığın yer.')||'<section class="k"><p>Soru yazmadın, reçete çıkmadı. Üç yanlış bile yazsan işe yarar.</p></section>')+`<div class="sira"><button class="b" data-bitir="${gorev?.id||''}">${gorev?'Analizi bitir ve tikle':'Bitir'}</button><button class="b a" data-adim="3">Soru ekle</button><button class="b a" data-adim="2">Neti düzelt</button></div>`;
 }
@@ -300,8 +310,8 @@ function denemeEkran(){
   if(alt==='kasa')return kasaEkran();if(A.adim)return analizEkran();
   const l=Object.entries(D.net).filter(e=>e[1]).sort((a,b)=>a[0]<b[0]?1:-1),r=recete(D.net,D.analiz),bk=kasaBekleyen(D.net,D.analiz,bugun).length,ot=ortalama(D.net,false),oa=ortalama(D.net,true);
   const tablo=(ayt)=>{const x=l.filter(([k])=>aytMi(k)===ayt),m=ayt?80:120,sat=([k,n])=>{const h=cizgi(k.slice(0,10),ayt?2:1),s=sorular(k),y=s.filter(([,q])=>!q.son).length;return `<button class="net" data-dn="${k}" aria-label="${es(denemeAd(k))}, ${of(topNet(k,n))} net, analizi aç"><span>${tarih(k)}</span><span class="cz">${testler(k).map(([a,,,c])=>`<i style="width:${Math.max(0,+n[a]||0)/m*100}%;background:var(${c})"></i>`).join('')}<em style="left:${h/m*100}%"></em></span><b>${of(topNet(k,n))}</b><small>${es(n.ad||'')}${n.ad?', ':''}${s.length?`${s.length} soru yazıldı${y?`, ${y} soru yeniden çözülmedi`:''}`:'analiz edilmedi'}</small></button>`};
-    return x.length?`<section class="k"><h2>${ayt?'AYT, 80':'TYT, 120'} net üzerinden</h2>${x.slice(0,12).map(sat).join('')}${x.length>12?`<details><summary><span>Daha eskiler</span><span class="orn">${x.length-12}</span></summary>${x.slice(12).map(sat).join('')}</details>`:''}<div class="lej">${TESTLER[ayt?'ayt':'tyt'].map(([,a,,c])=>`<span style="--c:var(${c})">${a}</span>`).join('')}<span class="cz_">Hedef çizgisi</span></div></section>`:''};
-  return `<div class="ust"><h1>Denemeler</h1><p>${ot==null&&oa==null?'Denemenin işi eksiğini bulmak. İlkini analiz et, gerisi burada birikir.':`Son denemelerin ortalaması, en fazla dördü: ${ot==null?'':`TYT <b>${of(ot)}</b>`}${ot!=null&&oa!=null?', ':''}${oa==null?'':`AYT <b>${of(oa)}</b>`}. Tek denemeye değil buna bak.${[['TYT',false],['AYT',true]].map(([a,x])=>[a,sapma(D.net,x)]).filter(x=>x[1]!=null).map(([a,f])=>` ${a} ${Math.abs(f)<1?'tam çizgide':`hedef çizgisinin ${Math.abs(Math.round(f))} net ${f>0?'üstünde':'altında'}`}.`).join('')}`}</p></div>
+    return x.length?`<section class="k"><h2>${ayt?'AYT, 80':'TYT, 120'} net üzerinden</h2>${x.slice(0,12).map(sat).join('')}${x.length>12?`<details><summary><span>Daha eskiler</span><span class="orn">${x.length-12}</span></summary>${x.slice(12).map(sat).join('')}</details>`:''}<div class="lej">${TESTLER[ayt?'ayt':'tyt'].map(([,a,,c])=>`<span style="--c:var(${c})">${a}</span>`).join('')}<span class="cz_">Örnek yol, sonu 95 TYT 67 AYT</span></div></section>`:''};
+  return `<div class="ust"><h1>Denemeler</h1><p>${ot==null&&oa==null?'Denemenin işi eksiğini bulmak. İlkini analiz et, gerisi burada birikir.':`Son denemelerin ortalaması, en fazla dördü: ${ot==null?'':`TYT <b>${of(ot)}</b>`}${ot!=null&&oa!=null?', ':''}${oa==null?'':`AYT <b>${of(oa)}</b>`}. Tek denemeye değil buna bak.${[['İkisi birlikte',denge(D.net),' AYT neti'],['TYT',sapma(D.net,false),' net'],['AYT',sapma(D.net,true),' net']].filter(x=>x[1]!=null).slice(0,1).map(([a,f,n])=>` ${a} ${Math.abs(f)<1?'tam örnek yolda':`örnek yolun ${Math.abs(Math.round(f))}${n} ${f>0?'önünde':'gerisinde'}`}.`).join('')}${ot!=null&&oa!=null?' Birinin fazlası ötekinin açığını kapatır.':''}`}</p></div>
   <div class="sira"><button class="b" data-adim="1">Yeni deneme analizi</button><button class="b a" data-adim="2" data-tek="1">Sadece net gir</button></div>
   ${kasaHepsi()?`<button class="k serit kasa" data-kasa="1">${simge('kilit','#c8352b')}<span><b>Soru kasası</b><small>${bk?`${bk} soru bugün bekliyor`:'Bugün bekleyen yok'}, toplam ${kasaHepsi()}</small></span></button>`:''}
   ${r.n?receteKart(r,'Reçeten',r.dn.length>1?`Son ${r.dn.length} deneme birlikte.`:'Tek deneme var, dört olunca güvenilir olur.'):''}${tablo(false)}${tablo(true)}
@@ -314,9 +324,9 @@ const bugunYazilan=()=>defterHepsi().filter(([,x])=>x.yaz===bugun).length;
 const defterBlok=()=>P[0].b.flatMap(b=>b.isler).find(i=>i.ad==='defter');
 // Ekran ve motor aynı sınırlı listeyi kullanır; bugün defter işi yoksa soru da yok.
 const defterler=()=>defterBlok()?gunDefter(D.net,D.analiz,bugun):[], cozler=()=>defterBlok()?cozListe(D.net,D.analiz,bugun):[];
-const kitaplar=()=>[...new Set([...UNITS.filter(u=>['mat','prob','geo'].includes(u.s)).flatMap(u=>u.b.split(' + ')),'345 TYT',...defterHepsi().map(([,x])=>x.kit)])];
-const konuSec=u=>{const op=x=>`<option value="${x.id}" ${u===x.id?'selected':''}>${es(x.n)}</option>`;return ['mat','prob','geo'].map(s=>`<optgroup label="${DERS[s]}">${UNITS.filter(x=>x.s===s).map(op).join('')}</optgroup>`).join('')+`<option ${u==='AYT matematik'?'selected':''}>AYT matematik</option>`};
-function defterAc(u){const son=defterHepsi().sort((a,b)=>a[1].yaz<b[1].yaz?1:-1)[0]?.[1];sekme='bugun';alt='defter';A.adim=0;F={dkit:u&&BIRIM[u]&&son?.u!==u?BIRIM[u].b.split(' + ')[0]:son?.kit||kitaplar()[0],dkon:u||son?.u||P[0].b.find(b=>['mat','prob'].includes(b.s)&&b.u)?.u||'m-uslu',dsay:'',dsor:''};titre(10);ciz();basa();if(u)$('#f-dsay').focus({preventScroll:true})}
+const kitaplar=()=>[...new Set([...UNITS.filter(u=>DEFTER_DERS.includes(u.s)).flatMap(u=>u.b.split(' + ')),'345 TYT',...defterHepsi().map(([,x])=>x.kit)])];
+const konuSec=u=>{const op=x=>`<option value="${x.id}" ${u===x.id?'selected':''}>${es(x.n)}</option>`;return DEFTER_DERS.map(s=>`<optgroup label="${DERS[s]}">${UNITS.filter(x=>x.s===s).map(op).join('')}</optgroup>`).join('')+(u==='AYT matematik'?'<option selected>AYT matematik</option>':'')};
+function defterAc(u){u=BIRIM[u]?u:UNITS.find(x=>x.s===u)?.id;const son=defterHepsi().sort((a,b)=>a[1].yaz<b[1].yaz?1:-1)[0]?.[1];sekme='bugun';alt='defter';A.adim=0;F={dkit:u&&BIRIM[u]&&son?.u!==u?BIRIM[u].b.split(' + ')[0]:son?.kit||kitaplar()[0],dkon:u||son?.u||P[0].b.find(b=>['mat','prob'].includes(b.s)&&b.u)?.u||'m-uslu',dsay:'',dsor:''};titre(10);ciz();basa();if(u)$('#f-dsay').focus({preventScroll:true})}
 // Boş güne denk gelen soru bir sonraki ders günü sorulur.
 const sorGun=()=>{const g=P.slice(1).find(g=>['ders','acikhazirlik','son'].includes(g.tur)&&haftaGunu(g.d)!==1);return !g||gunFarki(bugun,g.d)===1?'Yarın':GUN[haftaGunu(g.d)]+' günü'}, sorgun=()=>sorGun().toLocaleLowerCase('tr');
 const defterSerit=()=>{const y=bugunYazilan(),n=defterler().filter(([,x])=>x.eski?.g!==bugun).length+cozler().filter(([,x])=>x.coz!==bugun).length;return `<button class="k serit kasa" data-defter="1">${simge('soru','#c8352b')}<span><b>Soru defteri</b><small>${n?`${n} soru bugün bekliyor. `:''}${y?`Bugün ${y} soru yazdın, ${sorgun()} soracağım.`:`Bugün yapamadığın soruyu yaz, ${sorgun()} sorayım.`}</small></span></button>`};
@@ -378,27 +388,29 @@ function gelisimEkran(){
   <p>${bag('https://ifp.nyu.edu/2020/journal-article-abstracts/s10648-020-09528-y/','Aynı matematik sorusunu tekrar çözmek')}: faydası küçük bulundu. O yüzden garanti soru defterden çıkıyor, asıl iş yeni soru.</p></section>`;
 }
 /* Hedef */
-const SENARYO=[['Türkçe',35,'t'],['TYT matematik',31,'m'],['Sosyal',10,'s'],['TYT fen',14,'f'],['AYT matematik',32,'am'],['AYT fizik',11,'af'],['AYT kimya',10,'ak'],['AYT biyoloji',11,'ab']];
-const testOrt=a=>{const ayt=a.length>1,l=Object.entries(D.net).filter(([k,n])=>n&&aytMi(k)===ayt).sort((x,y)=>x[0]<y[0]?1:-1).slice(0,4);return l.length?of(l.reduce((t,[,n])=>t+(+n[a.at(-1)]||0),0)/l.length):a==='t'?'35':'-'};
-const progSatir=p=>`<div class="satir"><span>${es(p[1])}<small>${p[2]}, ${of(p[3])} TYT / ${of(p[4])} AYT</small></span><b>${p[0].toLocaleString('tr')}</b></div>`;
+const progSatir=p=>`<div class="satir"><span>${es(p[1])}<small>${p[2]}</small></span><b>${p[0].toLocaleString('tr')}</b></div>`;
 function hesapla(){
   const o=$('#sonuc');if(!o)return;const t=Number(String(F.ht??'').replace(',','.')),a=Number(String(F.ha??'').replace(',','.'));
   if(!(F.ht>''&&F.ha>'')||!(t>=0&&t<=120&&a>=0&&a<=80)){o.innerHTML='<p class="soluk">TYT en fazla 120, AYT en fazla 80 net.</p>';return}
-  const s=siraTahmin(t,a)*okul(),p=PROGRAM.filter(x=>x[0]>=s).slice(0,3);
-  o.innerHTML=s>2e5?'<p><b class="aralik">200 binin arkası</b></p><p>Eğri bu bölgede güvenilir değil.</p>':`<p><b class="aralik">${bin(s)}</b></p><p>Gerçek sonuç çoğunlukla ${Math.round(s/1200)}-${Math.round(s*1.2/1e3)} bin arasına düşer.</p>${p.map(progSatir).join('')}`;
+  const n=notu(),s=siraTahmin(t,a,n),yil=y=>bin(puanSira(puan(t,a,y,n),y)),p=PROGRAM.filter(x=>x[0]>=s).slice(0,3);
+  o.innerHTML=s>2e5?'<p><b class="aralik">200 binin arkası</b></p><p>Eğri bu bölgede güvenilir değil.</p>':`<p><b class="aralik">${bin(s)}</b></p><p>Sınav 2025 gibi olursa ${yil(2025)}, 2026 gibi olursa ${yil(2026)}.</p>${p.map(progSatir).join('')}`;
 }
+// Codex ile ortak yolun kontrol aralıkları. Ocakta tam AYT yok, çalışılmış konulardan 20 soru.
+const KONTROL=[['2027-01-31','56-65','20 soruda 9-14','haftada üç bloğu matematik temeline ver.'],['2027-03-15','68-78','22-32','haftada üç bloğu en zayıf AYT dersine ver.'],['2027-04-30','80-90','43-55','haftada dört bloğu en çok yanlış çıkan iki AYT konusuna ver.'],['2027-05-31','89-98','57-67','ek denemeyi azalt, yapabileceğin yanlışlara dön.']];
 function hedefEkran(){
-  const hk=kalanDk(),z=tempo(P,1,150,D.ayar),oa=ortalama(D.net,true,2),gerek=64-(oa||0);
+  const oa=ortalama(D.net,true,2),ot=ortalama(D.net,false,2),k=notu(),ulasti=ot!=null&&oa!=null&&siraTahmin(ot,oa,k)<=HEDEF_SIRA,lazim=ot==null?null:Math.max(0,Math.ceil(gerekAyt(ot,k)));
   const tr=[8,7,6,5,4,3,2].map(i=>[i,tahmin(RANK[i][1],RANK[i][2])]),alt_=n=>tr.filter(x=>x[1].y[0]>=n).at(-1)?.[0],sans=alt_(2),sinir=alt_(1);
   const yaz=f=>f==null?'deneme yok':Math.abs(f)<1?'tam çizgide':`${of(Math.abs(Math.round(f)))} net ${f>0?'önde':'geride'}`;
-  return geri('Hedefe yetişir miyim?','Marmara Elektrik-Elektronik, İngilizce. 2026\'da son giren 31.740. sıradaydı: 81,75 TYT ve 68 AYT neti.')+`
-  ${bugun>=TYT_GUN?'<section class="k"><h2>Sınav geldi</h2><p>Bitince netini aşağıya yaz: yaklaşık sıranı ve o sıraya yakın bölümleri görürsün.</p></section>':`<section class="k"><h2>Kısa cevap</h2><p>${sinir==null?'Bugünkü hesapla bu sene Marmara İngilizce yetişmiyor. Aşağıdaki B planına bak.':`${sans==null?'':`Her hafta <b>${rankAd(sans)}${sans<8?' ve üstü':''}</b> yaparsan mümkün. `}${sinir!==sans?`<b>${tr.map(x=>x[0]).filter(i=>i>=sinir&&i<(sans??9)).map(rankAd).join(', ').replace(/, ([^,]*)$/,' ve $1')}</b> için her şeyin iyi gitmesi lazım. `:''}${sinir>2?`${rankAd(sinir-1)} ve altı yetişmez.`:''}`}</p><p>${sinir==null?'':'Garanti değil. '}${gerek<=0?'Hedef AYT netine ulaştın, koru.':'AYT tarafı kaynakların belli olunca yeniden hesaplanacak.'}</p></section>`}
+  return geri('Hedefe yetişir miyim?','Marmara Elektrik-Elektronik, İngilizce. 2026\'da son giren 31.740. sıradaydı: 88,25 TYT ve 68 AYT neti.')+`
+  ${bugun>=TYT_GUN?'<section class="k"><h2>Sınav geldi</h2><p>Bitince netini aşağıya yaz: yaklaşık sıranı ve o sıraya yakın bölümleri görürsün.</p></section>':`<section class="k"><h2>Kısa cevap</h2><p>${sinir==null?'Bugünkü hesapla Marmara İngilizce uzak. Aşağıdaki B planına da bak.':`${sans==null?'':`Her hafta <b>${rankAd(sans)}${sans<8?' ve üstü':''}</b> yaparsan mümkün. `}${sinir!==sans?`<b>${tr.map(x=>x[0]).filter(i=>i>=sinir&&i<(sans??9)).map(rankAd).join(', ').replace(/, ([^,]*)$/,' ve $1')}</b> için her şeyin iyi gitmesi lazım. `:''}${sinir>2?`${rankAd(sinir-1)} ve altı uzak.`:''}`}</p><p>${sinir==null?'':'Garanti değil. '}${ulasti?'Son netlerin hedef sıraya yetiyor, koru.':'AYT denemelerin ve 60 saat çalışman birikince senin hızınla yeniden hesaplanır.'}</p></section>`}
+  <section class="k"><h2>İlk 30 bine çıkaran netler</h2><p>Tek doğru net yok, hepsi aynı sıraya çıkar. AYT neti sınavın zorluğuna göre:</p><table><thead><tr><th scope="col">TYT</th><th scope="col">2025 gibi</th><th scope="col">2026 gibi</th></tr></thead><tbody>${[80,85,90,95,100,105].map(t=>`<tr><th scope="row">${t}</th><td>${Math.round(gerekAyt(t,k,2025))}</td><td>${Math.round(gerekAyt(t,k,2026))}</td></tr>`).join('')}</tbody></table><p>1 AYT neti yaklaşık 2,2 TYT neti eder.${lazim==null?'':` Son TYT ortalaman ${of(ot)}: ${lazim>80?'önce TYT yükselmeli, bununla AYT tek başına yetmez.':`TYT burada kalsa AYT'de ortalama ${lazim} net gerekir.`}`}</p></section>
+  <section class="k"><h2>Kontrol günlerin</h2>${KONTROL.map(([d,t,a,ne])=>`<div class="satir"><span>${tarih(d)}<small>TYT ${t}, AYT ${a}</small><small>Altındaysan: ${ne}</small></span></div>`).join('')}<p class="soluk">Bunlar emir değil: biri düşük kalıp öbürü yüksekse de olur. Altındaysan saat ekleme, tek şeyi değiştir.</p></section>
   <section class="k"><h2>B planı</h2><p>Hedef mühendislikse bölüm aynı kalır, okul değişir. 2026'da son girenler:</p><h3>İstanbul</h3>${PROGRAM.filter(p=>/Marmara|İstanbul/.test(p[1])).map(progSatir).join('')}<details><summary><span>Diğer şehirler</span><span class="orn">130 bine kadar</span></summary>${PROGRAM.filter(p=>!/Marmara|İstanbul/.test(p[1])&&p[0]<13e4).map(progSatir).join('')}</details>
   <div class="kural">${simge('kilit','#c8352b')}<div><h3>Tercih tuzağı</h3><p>Gitmeyeceğin yeri yazma. Yerleşirsen kayıt olmasan bile sonraki sene okul puanının katsayısı yarıya iniyor. Diploma notu 80 ise 24 puan gider; kaba hesapla 40 bin yerine 59 bin civarına düşersin.</p></div></div>
   <div class="kural">${simge('tek','#c8352b')}<div><h3>Bir sene daha</h3><p>Mümkün ama garanti sigorta değil: 2028'de sorular yeni müfredata göre hazırlanacak. Yeni eklenen konuların mezunlara nasıl uygulanacağı açıklanmadı.</p></div></div>
   <div class="kural">${simge('den','#c8352b')}<div><h3>Alt sınır</h3><p>Mühendislik yazmak için sayısalda ilk 300 bine girmek şart.</p></div></div></section>
   <section class="k"><h2>Bu netle kaçıncı olurum?</h2><div class="dort uclu">${alan('TYT net','ht','inputmode="decimal"')}${alan('AYT net','ha','inputmode="decimal"')}<label for="notum">Diploma notu<input id="notum" inputmode="decimal" autocomplete="off" value="${es(D.ayar.not||'')}"></label></div><div id="sonuc"></div><p class="soluk">Diploma notunu yazarsan bütün tahminler ona göre kayar. Yazmazsan 89 sayıyorum, son girenlerin ortalaması bu.</p></section>
-  <section class="k" style="display:grid;gap:10px"><h2>Kaynaklar</h2><p><a href="https://netpuanlar.com/taban-puanlari/u/marmara-universitesi/elektrik-elektronik-muhendisligi" target="_blank" rel="noopener">Marmara EE sıra ve netleri</a><br><a href="https://dokuman.osym.gov.tr/pdfdokuman/2026/YKS/basvuru_kilavuz06022026.pdf" target="_blank" rel="noopener">ÖSYM 2026 kılavuzu: okul puanı ve 300 bin şartı</a><br><a href="https://www.posta.com.tr/yazarlar/sadik-gultekinle-dogru-tercih/2028-yks-nasil-olacak-1-3072595" target="_blank" rel="noopener">2028 YKS değişikliği, köşe yazısı</a></p><p>Net-sıra eğrisini 151 EE programından ben çıkardım. Sınav zorluğu değişirse kayar.</p></section>`;
+  <section class="k" style="display:grid;gap:10px"><h2>Kaynaklar</h2><p><a href="https://netpuanlar.com/taban-puanlari/u/marmara-universitesi/elektrik-elektronik-muhendisligi" target="_blank" rel="noopener">Marmara EE sıra ve netleri</a><br><a href="https://dokuman.osym.gov.tr/pdfdokuman/2026/YKS/basvuru_kilavuz06022026.pdf" target="_blank" rel="noopener">ÖSYM 2026 kılavuzu: okul puanı ve 300 bin şartı</a><br><a href="https://www.posta.com.tr/yazarlar/sadik-gultekinle-dogru-tercih/2028-yks-nasil-olacak-1-3072595" target="_blank" rel="noopener">2028 YKS değişikliği, köşe yazısı</a></p><p>Puan hesabını <a href="https://yokatlas.yok.gov.tr/net-sihirbazi" target="_blank" rel="noopener">YÖK Atlas</a>'ta son girenlerin netlerinden Codex ile çıkardık. 2027'nin zorluğunu kimse bilmiyor, o yüzden iki yıl yan yana.</p></section>`;
 }
 const KURAL=[
  ['ev','Karar evde verilmez','Kahvaltı biter, ayakkabı giyilir. Gidip gitmemeyi kapının dışında düşün.','Yer seçmek, iradeye güvenmekten daha etkili bulundu (Duckworth, 2016).'],
@@ -410,7 +422,7 @@ const KURAL=[
  ['bayrak','Zor günde kısa gün','İki gün üst üste boş geçmesin diye "Bugün zor geçiyor" düğmesi var. 75 dakika yeter.','Benim kuralım.'],
  ['menu','Molada telefon masada kalır','Sayacı başlat, telefonu ters koy. Molada kalk, yürü, su iç.','Dikkat dağıtanı kaldıran öğrenciler hedefini daha çok tuttu (aynı çalışma).'],
  ['harita','Plan yapmak ders değildir','Plan değişikliği sadece pazar, en fazla 15 dakika. Hafta içi listeye uy.','Bunu özellikle sana koydum.'],
- ['kim','Yeni kaynak yasak','Matematikte ana kitap 3D. 345, 3D bittikten sonra zayıf konu içindir.','İki bankayı da bitirmek süreye sığmıyor.'],
+ ['kim','Yeni kaynak yasak','TYT matematikte 3D, AYT matematikte 345. Aynı derste ikinci hoca, ikinci banka açma.','İki bankayı da bitirmek süreye sığmıyor.'],
  ['fiz','50 dakika ders, 10 dakika mola','Dördüncü bloktan sonra uzun mola. Mola dolunca bitmemiş soruya dönersin.','Benim kuralım, sana uymazsa söyle.'],
  ['acik','Kalkış saati sabit','Uykudan kesip çalışma. Aynı saatte kalk, sınav sabahına vücudun alışsın.','Benim kuralım.']];
 function menuEkran(){
@@ -421,20 +433,20 @@ function menuEkran(){
   if(alt==='kural')return geri('Kurallar','On iki kural. Altlarında kaynağı ya da benim kararım olduğu yazıyor.')+`<section class="k">${KURAL.map(([i,b,p,k])=>`<div class="kural">${simge(i,'#c8352b')}<div><h3>${b}</h3><p>${p}</p><small>${k}</small></div></div>`).join('')}</section>`;
   if(alt==='hesap'){const top=HEPSI.reduce((t,i)=>t+i.dk,0),v=HEPSI.filter(i=>i.t==='video').reduce((t,i)=>t+i.dk,0),hz=Object.keys(hizOn(bugun,D.ayar)).length;return geri('Hesap nasıl yapıldı','Güven, ama neye güvendiğini bil.')+`<section class="k sayi"><div><b>${Math.round(top/60)}</b>saat iş</div><div><b>${Math.round(v/60)}</b>saat video</div><div><b>${UNITS.length}</b>konu</div></section>
   <section class="k" style="display:grid;gap:10px"><h2>Kesin olanlar</h2><p>Videolar hocaların YouTube listeleriyle karşılaştırıldı. 23 Aralık'ta fizik için yanlış kanalı koymuşum, şimdi Altuğ Güneş'in 2027 TYT kampı var.</p><p>Konuların soru sayısı, 2018-2025 kitapçıklarını sınıflandıran bağımsız bir siteden. ÖSYM konu sözü vermez.</p>
-  <h2>Tahmin olanlar</h2><p>Matematik, problem ve geometride 20 dakikalık video 35 dakika sayılıyor: bunu sen ölçtün, geometriye de aynısını uyguladım. Öbür derslerde video kendi uzunluğu kadar.</p><p>Soru süreleri tahminim. Kitaplarının içini göremedim, bu yüzden test numarası yazmıyor.</p><p>Matematik listesi Eyüp B.'nin 2025 3D TYT dersleri. Kitabın yeni baskıysa ders sırası kayabilir.</p>
-  <h2>Süren nasıl artıyor?</h2><p>5 saatle başlar. Zümrüt ya da üstü biten her iki hafta ders gününe 50 dakika ekler, en çok 7,5 saat. Tutmayan hafta süreyi düşürmez. Deneme günleri 5 saatte kalır.</p><p>İki hafta ve 50 dakika benim kararım; adımı kendi sonucuna göre ayarlamak sabit hedeften iyi çalışmış, ama yürüyüş hedeflerinde ölçülmüş.</p>
+  <h2>Tahmin olanlar</h2><p>Matematik, problem ve geometride 20 dakikalık video 35 dakika sayılıyor: bunu sen ölçtün, geometriye de aynısını uyguladım. Öbür derslerde video kendi uzunluğu kadar.</p><p>Soru süreleri tahminim. Kitaplarının içini göremedim, bu yüzden test numarası yazmıyor.</p><p>Matematik, Eyüp B.'nin gönderdiğin iki listesinin sırasıyla ilerler; yalnız konu anlatımları görev, soru çözüm videoları takılınca açılır. Geometride çok soru getiren analitik, çember ve katı cisim öne alındı.</p>
+  <h2>Süren nasıl artıyor?</h2><p>5 saatle başlar. Zümrüt ya da üstü biten her iki hafta ders gününe 50 dakika ekler, en çok 6 saat 40 dakika. Tutmayan hafta süreyi düşürmez.</p><p>İki hafta ve 50 dakika benim kararım; adımı kendi sonucuna göre ayarlamak sabit hedeften iyi çalışmış, ama yürüyüş hedeflerinde ölçülmüş.</p>
   <h2>Senin hızın</h2><p>${hz?'Süreler artık senin ölçülen hızınla hesaplanıyor.':'Sayaçla bir dersten en az 5 iş ve 2 saat birikince, gelecek haftanın süreleri senin hızına göre değişir.'}</p>
-  <h2>Eksik olanlar</h2><p>Sosyal için kaynağın yok, AYT kaynaklarını da henüz yazmadın. İkisinin süresi ayrıldı, içi boş. Binom, karmaşık sayılar, dönüşümler, çember analitiği ve üçgende merkezler AYT bölümünde eklenecek.</p>
-  <h2>Kaynaklar</h2><p><a href="https://egitimkocu.org/soru-dagilimlari/yks/tyt" target="_blank" rel="noopener">TYT soru dağılımı</a><br><a href="https://www.youtube.com/playlist?list=PLto0Y-Oz3y1rPpT7erasTemD-SzX3e4AC" target="_blank" rel="noopener">Eyüp B. matematik</a><br><a href="https://www.youtube.com/playlist?list=PLto0Y-Oz3y1of5PHEoL9WTJaGaoi4CyCW" target="_blank" rel="noopener">Eyüp B. geometri</a><br><a href="https://www.youtube.com/watch?v=XpL2sYzSwRs" target="_blank" rel="noopener">Altuğ Güneş fizik</a><br><a href="https://www.youtube.com/playlist?list=PLB0hn7Hw33ssbcLtCDjnzgIWIALTQH-Mn" target="_blank" rel="noopener">Ferrum kimya</a><br><a href="https://www.youtube.com/playlist?list=PLqLwBmByktJWEP58XKgI5LE1BeMTOkhjJ" target="_blank" rel="noopener">Biosem biyoloji</a><br><a href="https://www.youtube.com/playlist?list=PLVsjxq1KrcgzyfIp2GPiyxQgbg7Xi_nHz" target="_blank" rel="noopener">Emek Taştan Türkçe</a><br><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5372290" target="_blank" rel="noopener">Uyarlanan hedef denemesi</a><br><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4856169/" target="_blank" rel="noopener">Duckworth, 2016</a></p></section>`}
+  <h2>Eksik olanlar</h2><p>Hiç video atlamazsan toplam iş süreni ${Math.max(0,Math.round((kalanDk()-ozet(P).yeni)/60))} saat aşıyor. Ön test bu yüzden var.</p><p>AYT fizik, kimya ve biyoloji hocaları benim önerim, sen onaylamadın. Sosyale çalışma ayrılmadı, onu yalnız denemede çözüyorsun.</p>
+  <h2>Kaynaklar</h2><p><a href="https://egitimkocu.org/soru-dagilimlari/yks/tyt" target="_blank" rel="noopener">TYT soru dağılımı</a><br><a href="https://www.youtube.com/playlist?list=PLto0Y-Oz3y1rPpT7erasTemD-SzX3e4AC" target="_blank" rel="noopener">Eyüp B. TYT matematik</a><br><a href="https://www.youtube.com/playlist?list=PLyiXTl2rW_wrZGIFdO99RnVKVUjhrtPyK" target="_blank" rel="noopener">Eyüp B. AYT matematik</a><br><a href="https://www.youtube.com/playlist?list=PLto0Y-Oz3y1of5PHEoL9WTJaGaoi4CyCW" target="_blank" rel="noopener">Eyüp B. geometri</a><br><a href="https://www.youtube.com/watch?v=XpL2sYzSwRs" target="_blank" rel="noopener">Altuğ Güneş fizik</a>, AYT <a href="https://www.youtube.com/playlist?list=PLjMK0Mww73CfgK0QbkoraX2iJEMNamOP5" target="_blank" rel="noopener">1</a> ve <a href="https://www.youtube.com/playlist?list=PLjMK0Mww73CfxObplCo_1Urjv7ouZV_oq" target="_blank" rel="noopener">2. kitap</a><br><a href="https://www.youtube.com/playlist?list=PL5kIOunpmSBOaWNDVqqwfRoEyfl9Vp7RC" target="_blank" rel="noopener">Görkem Şahin AYT kimya</a><br><a href="https://www.youtube.com/playlist?list=PL87vBAl7Szvwq_wAtJgLdw7sVMFo9KIca" target="_blank" rel="noopener">Dr. Biyoloji AYT</a><br><a href="https://www.youtube.com/playlist?list=PLB0hn7Hw33ssbcLtCDjnzgIWIALTQH-Mn" target="_blank" rel="noopener">Ferrum kimya</a><br><a href="https://www.youtube.com/playlist?list=PLqLwBmByktJWEP58XKgI5LE1BeMTOkhjJ" target="_blank" rel="noopener">Biosem biyoloji</a><br><a href="https://www.youtube.com/playlist?list=PLVsjxq1KrcgzyfIp2GPiyxQgbg7Xi_nHz" target="_blank" rel="noopener">Emek Taştan Türkçe</a><br><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5372290" target="_blank" rel="noopener">Uyarlanan hedef denemesi</a><br><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4856169/" target="_blank" rel="noopener">Duckworth, 2016</a></p></section>`}
   if(alt==='ayar'){const a=ayar(),nis=a.acik.find(x=>x>'2027-01-31')||'';return geri('Ayarlar','Değişiklik programı hemen yeniden kurar.')+`<section class="k" style="display:grid;gap:12px"><h2>Gün</h2><label for="basla">Kütüphanede başlama saatin<input id="basla" type="time" value="${es(a.bas||'12:00')}"></label><p class="soluk">Pazartesi TYT denemesi, pazar boş.</p>
   <label for="cikissaat">Kapıdan çıkış saatin<input id="cikissaat" type="time" value="${es(a.cikis||'')}"></label><p class="soluk">Sayfa bildirim gönderemiyor. Aynı saate iPhone'da alarm kur, adı "Ayakkabı" olsun.</p>
   <label for="nisan">Nisandaki açık öğretim sınavı<input id="nisan" type="date" min="2027-02-01" max="2027-06-10" value="${nis}"></label></section>
   <section class="k" style="display:grid;gap:8px"><h2>iPhone'da sessiz uyarı</h2><p>iPhone web sayfasına titreşim izni vermiyor. Saat uygulamasında blok sonlarına alarm kur, Ses > Yok seç: yalnız titrer.</p><p class="soluk">Molan uzarsa sabit alarmlar kayar. O gün sayaca bak.</p></section>
   <section class="k" style="display:grid;gap:12px"><h2>Yedek</h2><p>Kaydın bu cihazda duruyor. Haftada bir kopyalayıp bana yapıştır: hem yedeğin olur hem ilerlemeni görürüm.</p><button class="b" data-yedek="al">Yedeği kopyala</button>
   <label for="yedek" style="display:grid;gap:6px">Yedekten geri yükle<textarea id="yedek" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kopyaladığın yedeği buraya yapıştır"></textarea></label><button class="b a" data-yedek="yukle">Geri yükle</button></section>`}
-  const rh=hafta(),ak=aytDurum(),z=[['hedef','bayrak','Yetişir mi?','Ranklar, karar günleri, B planı'],['rank','kupa','Rank',`${rankAd(rh.n)}, ${rh.puan} puan`],['ayt','kilit','AYT kapısı',ak.acik?'Açık':`${ak.n}/${AYT_ZINCIR.length} konu, tahmini ${tarih(kapiGunu())}`],['gelisim','biy','Gelişimin','Hangi aşamadasın, kafanda ne oluyor'],['hesap','grafik','Hesap nasıl yapıldı','Neye güveniyorsun, ne tahmin'],['kural','kural','Kurallar','On iki kural'],['ayar','ayar','Ayarlar','Saatler, sessiz alarm, yedek']];
+  const rh=hafta(),ak=aytDurum(),z=[['hedef','bayrak','Yetişir mi?','Ranklar, karar günleri, B planı'],['rank','kupa','Rank',`${rankAd(rh.n)}, ${rh.puan} puan`],['ayt','kilit','AYT kapısı',ak.acik?'Açık':`${ak.n}/${AYT_TEMEL.length} konu, matematik ${tarih(kapiGunu()||AYT_SON)}`],['gelisim','biy','Gelişimin','Hangi aşamadasın, kafanda ne oluyor'],['hesap','grafik','Hesap nasıl yapıldı','Neye güveniyorsun, ne tahmin'],['kural','kural','Kurallar','On iki kural'],['ayar','ayar','Ayarlar','Saatler, sessiz alarm, yedek']];
   const yuzde=s=>{const l=ISLER[s];return l.filter(i=>bittiMi(i.id)).reduce((t,i)=>t+i.dk,0)/l.reduce((t,i)=>t+i.dk,0)};
-  return `<div class="ust"><h1 class="baslik">YKS yolu</h1><p>TYT'ye ${gunFarki(bugun,TYT_GUN)}, AYT'ye ${gunFarki(bugun,AYT_GUN)} gün.</p></div><section class="k kart"><canvas id="portre" width="28" height="32" role="img" aria-label="Karakterin"></canvas><div>${['mat','prob','geo','fiz','kim','biy','tur'].map(s=>`<div class="stat">${simge(s,`var(--${s})`)}${cubuk(yuzde(s),10,`var(--${s})`)}<b>%${Math.round(yuzde(s)*100)}</b></div>`).join('')}</div></section><section class="k menu"><button data-git="bugun">${simge('ok','#ffc93c','class="ok"')}${simge('ev')}<span>Devam et<small>${(b=>b?ad(b):P[0].tur==='basla'?'Yarın başlıyoruz':'Bugün görev kalmadı')(P[0].b.find(b=>!b.isler.every(tamam)))}</small></span></button>${z.map(([k,i,b,s])=>`<button data-alt="${k}">${simge('ok','#ffc93c','class="ok"')}${simge(i)}<span>${b}<small>${s}</small></span></button>`).join('')}</section>`;
+  return `<div class="ust"><h1 class="baslik">YKS yolu</h1><p>TYT'ye ${gunFarki(bugun,TYT_GUN)}, AYT'ye ${gunFarki(bugun,AYT_GUN)} gün.</p></div><section class="k kart"><canvas id="portre" width="28" height="32" role="img" aria-label="Karakterin"></canvas><div>${DERSEK.map(s=>`<div class="stat">${simge(s,`var(--${s})`)}${cubuk(yuzde(s),10,`var(--${s})`)}<b>%${Math.round(yuzde(s)*100)}</b></div>`).join('')}</div></section><section class="k menu"><button data-git="bugun">${simge('ok','#ffc93c','class="ok"')}${simge('ev')}<span>Devam et<small>${(b=>b?ad(b):P[0].tur==='basla'?'Yarın başlıyoruz':'Bugün görev kalmadı')(P[0].b.find(b=>!b.isler.every(tamam)))}</small></span></button>${z.map(([k,i,b,s])=>`<button data-alt="${k}">${simge('ok','#ffc93c','class="ok"')}${simge(i)}<span>${b}<small>${s}</small></span></button>`).join('')}</section>`;
 }
 const geri=(b,p)=>`<div class="ust"><div><button class="b a" data-alt="">Menüye dön</button></div><h1>${b}</h1><p>${p}</p></div>`;
 const SEK=[['bugun','ev','Bugün',bugunEkran],['harita','harita','Harita',haritaEkran],['dersler','tur','Dersler',dersEkran],['deneme','grafik','Deneme',denemeEkran],['menu','menu','Menü',menuEkran]];
@@ -450,7 +462,9 @@ function ciz(){
 }
 function tikle(id,el){
   if(gunKontrol())return;
-  if(!bittiMi(id)&&id.includes(':probolc:')&&D.olcum['k:prob']==null){bildir('Önce nasıl geçtiğini seç, tik kendiliğinden atılır.');return}
+  const on=IS[id]&&BIRIM[IS[id].u],onSoru=on&&onMu(IS[id]);
+  if(!bittiMi(id)&&onSoru&&onSec(on)==null){bildir('Önce kaç doğru yaptığını seç, tik kendiliğinden atılır.');return}
+  if(bittiMi(id)&&onSoru&&onSec(on)!=null)onYaz(on,null);
   const v=!bittiMi(id),eski=hafta().n,durakE=yolDurum().l.filter(x=>x.ok).map(x=>x.id);if(v){titre(30);patlat(el)}else titre(10);
   // Gösterilen tekrar konuları saklanır; not sonradan değişse de yapılan yapılmış, bekleyen bekliyor kalır.
   const tk=id.match(/^r:.{10}:tekrar(45)?(?::(\d+))?$/);if(v&&tk)koy('olcum','t:'+id,tekrarlar(UNITS,durum().done,bugun,D.olcum,tk[2]?tekrarSay(+tk[2]):TEKRAR_SAY['tekrar'+(tk[1]||'')]).map(u=>u.id).join(' ')||'-');
@@ -462,13 +476,13 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const s=b.dataset;
   if(s.tik)return tikle(s.tik,b);
   if(s.gor){gorunum=s.gor;titre(10);ciz();gorunum==='yol'?banaGit():scrollTo(0,0);return}
-  if(s.durak){const u=BIRIM[s.durak];titre(10);if(!u){sekme='menu';alt=/^(tyt|ayt)$/.test(s.durak)?'hedef':'ayt';ciz();scrollTo(0,0);return}sekme='dersler';alt=null;A.adim=0;ciz();const e=document.getElementById('k-'+u.id);e.open=true;e.scrollIntoView({block:'center'});e.querySelector('summary').focus({preventScroll:true});return}
+  if(s.durak){const u=BIRIM[s.durak];titre(10);if(!u){sekme='menu';alt='hedef';ciz();scrollTo(0,0);return}sekme='dersler';alt=null;A.adim=0;ciz();const e=document.getElementById('k-'+u.id);e.open=true;e.scrollIntoView({block:'center'});e.querySelector('summary').focus({preventScroll:true});return}
   if(s.defter)return defterAc();
   if(s.yaz)return defterAc(s.yaz);
   if(s.yapti||s.yapamadi){const id=s.yapti||s.yapamadi,x=D.analiz[id];if(gunKontrol()||!x)return;const z=defterCevap(x,!!s.yapti,bugun);koy('analiz',id,z);titre(30);const y=scrollY;ciz();scrollTo(0,y);bildir(defterSonuc(z));return}
   if(s.dcoz){const i=s.dcoz.lastIndexOf('|'),id=s.dcoz.slice(0,i),x=D.analiz[id];if(gunKontrol()||!x)return;koy('analiz',id,{...x,son:bugun,coz:bugun,kutu:+s.dcoz.slice(i+1)});titre(15);const y=scrollY;ciz();scrollTo(0,y);return}
   if(s.pay){const [id,dk]=s.pay.split('|');if(gunKontrol())return;koy('olcum',`p:${bugun}:${id}`,+dk);titre(30);const y=scrollY;ciz();scrollTo(0,y);bildir('Kalanı bir sonraki güne yazıldı.');return}
-  if(s.prob){const [n,id]=s.prob.split('|');if(gunKontrol())return;koy('olcum','k:prob',+n);koy('olcum','g:prob',bugun);if(!bittiMi(id))tikle(id,b);else ciz();bildir(+n?'Yarından itibaren problemin payı artıyor.':'Problemler az ama sürekli gelecek, temel yanında oturacak.');return}
+  if(s.on){const [id,n]=s.on.split('|');if(gunKontrol())return;onYaz(BIRIM[IS[id].u],+n);if(!bittiMi(id))tikle(id,b);else{const y=scrollY;ciz();scrollTo(0,y)}bildir(+n?'Videolar düştü, yerine sıradaki iş geldi.':'Şimdi videolar, sonra soru.');return}
   if(s.basla){const x=siraIs();if(!gunKontrol()&&x)calis(x);return}
   if(s.kasa){sekme='deneme';alt='kasa';A.adim=0;titre(10);ciz();basa();return}
   if(s.analiz){const k=D.net[gunDeneme()]?gunDeneme():null;sekme='deneme';alt=null;analizAc(k);return}
@@ -592,7 +606,7 @@ function odakTus(t){
     else if(t==='modv'||t==='modq'){O.mod=t.slice(3);O.sq=0;O.faz='coz'}
     else if(t==='devam'||t==='yeniden'){O.sq=0;O.faz='coz'}
     else if(t==='bak'){O.sq=0;O.faz='bak'}
-    else if(t==='yaz'){const u=IS[O.id]?.u||(isDers(O.id)==='amat'?'AYT matematik':BIRIM[O.id.split(':')[0]]?.id);O.kucuk=1;oKay();odakCiz();defterAc(u);return}
+    else if(t==='yaz'){const u=IS[O.id]?.u||BIRIM[O.id.split(':')[0]]?.id||isDers(O.id);O.kucuk=1;oKay();odakCiz();defterAc(u);return}
   }
   titre(15);oKay();ciz();odakCiz();
 }
